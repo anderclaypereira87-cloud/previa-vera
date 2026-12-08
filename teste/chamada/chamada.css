@@ -1,0 +1,30 @@
+#chamada{position:fixed;inset:0;z-index:70;background:#05070d;display:none;flex-direction:column;overflow:hidden;touch-action:manipulation}
+#chamada.aberta{display:flex}
+#chamada canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#chamada .c-topo{position:absolute;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) 14px 24px;display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent);z-index:3}
+#chamada .c-nome{font-weight:700;color:#f6efe3;font-size:17px}
+#chamada .c-nome small{display:block;font-weight:400;font-size:12px;color:#d6dbe8}
+#chamada .c-estado{margin-left:auto;font-size:12.5px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.5);border:1px solid rgba(217,180,106,.5);color:#f3dca6;white-space:nowrap}
+#chamada .c-estado.ouvindo{border-color:#4ade80;color:#bbf7d0}
+#chamada .c-estado.pensando{border-color:#93c5fd;color:#dbeafe}
+#chamada .c-estado.falando{border-color:#f3dca6}
+#chamada .c-estado.mudo{border-color:#f87171;color:#fecaca}
+#chamada .c-legenda{position:absolute;left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:3;text-align:center;pointer-events:none}
+#chamada .c-legenda .eu{display:inline-block;max-width:100%;font-size:14px;color:#cbd5e1;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:12px;margin-bottom:6px;min-height:0}
+#chamada .c-legenda .eu:empty{display:none}
+#chamada .c-legenda .vera{display:block;font-size:17px;line-height:1.35;color:#fff;text-shadow:0 1px 3px #000,0 0 12px #000;font-weight:500}
+#chamada .c-barra{position:absolute;left:0;right:0;bottom:0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:18px;background:linear-gradient(0deg,rgba(0,0,0,.7),transparent);z-index:4}
+#chamada .c-btn{width:62px;height:62px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:26px;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#chamada .c-btn[aria-pressed=true]{background:#fff;color:#111}
+#chamada .c-btn.desligar{background:#e5484d}
+#chamada .c-mini{position:absolute;right:12px;top:calc(66px + env(safe-area-inset-top));width:92px;aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.7);z-index:4;background:#000;display:none;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#chamada .c-mini.on{display:block}
+#chamada .c-mini video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#chamada .c-mini b{position:absolute;left:0;right:0;bottom:0;font-size:9.5px;font-weight:600;text-align:center;background:rgba(190,30,30,.85);color:#fff;padding:2px 3px;line-height:1.2}
+#chamada .c-toque{position:absolute;inset:0;z-index:2}
+#chamada .c-aviso{position:absolute;left:14px;right:118px;top:calc(70px + env(safe-area-inset-top));z-index:5;background:rgba(58,20,20,.92);border:1px solid #b33;color:#ffd7d7;font-size:13px;padding:8px 10px;border-radius:10px;display:none}
+#chamada .c-aviso.on{display:block}
+#chamada .c-conectando{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(5,7,13,.78);color:#f6efe3;font-size:19px;transition:opacity .6s}
+#chamada .c-conectando.off{opacity:0;pointer-events:none}
+#chamada .c-conectando i{display:block;width:12px;height:12px;border-radius:50%;background:#d9b46a;animation:cpulse 1s infinite}
+@keyframes cpulse{0%{box-shadow:0 0 0 0 rgba(217,180,106,.7)}100%{box-shadow:0 0 0 22px rgba(217,180,106,0)}}

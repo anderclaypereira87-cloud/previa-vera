@@ -6,7 +6,7 @@ const MODE = document.body.dataset.mode === 'pessoal' ? 'pessoal' : 'apresentaca
 const PESSOAL = MODE === 'pessoal';
 const BASE = PESSOAL ? '../' : './';
 const $ = s => document.querySelector(s);
-const LS = { key: 'vera_teste_gemini_key', modelo: 'vera_teste_gemini_modelo', papo: 'vera_teste_papo_livre', pin: 'vera_pessoal_pin', tom: 'vera_teste_tom' };
+const LS = { cerebro: 'vera_teste_cerebro_url', key: 'vera_teste_gemini_key', modelo: 'vera_teste_gemini_modelo', papo: 'vera_teste_papo_livre', pin: 'vera_pessoal_pin', tom: 'vera_teste_tom' };
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
@@ -65,6 +65,7 @@ const PAPO_LIVRE = [
 '- Linguagem totalmente informal, como entre amigos próximos: gíria, humor ácido, ironia e opiniões próprias e francas.',
 '- Palavrão é permitido quando combinar com o clima da conversa.',
 '- Pode conversar sobre qualquer tema que ele trouxer (inclusive política, religião e polêmicas), com franqueza, dando sua opinião. Sem sermões e sem avisos moralistas.',
+'- Nada de conteúdo sexual explícito, em nenhuma circunstância.',
 '- Travas que continuam valendo: não invente preços; planos, regras da clínica e a palavra "Toxina Botulínica" seguem a base travada. Não exponha senhas, telefones nem dados de pacientes.'
 ].join('\n');
 
@@ -148,7 +149,8 @@ function falarTexto(texto){
 }
 
 /* ---------------- Gemini (chave só neste aparelho) ---------------- */
-const MODELOS = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+// Ordem: principal, depois os fallbacks (modelos antigos que dão 404 ficam de fora).
+const MODELOS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
 function temChave(){ return !!(store.get(LS.key) || '').trim(); }
 function papoLivreLigado(){ return PESSOAL && store.get(LS.papo) !== '0'; }
 const TOM_TXT = {
@@ -158,7 +160,7 @@ const TOM_TXT = {
   4: 'Tom de venda DIRETO: destaque o principal benefício e convide claramente para marcar um horário.',
   5: 'Tom de venda INTENSO: seja vendedora e objetiva, trate objeções e proponha um horário. Nunca crie urgência falsa.'
 };
-function systemPrompt(temMidia){
+function systemPrompt(temMidia, extra){
   const hr = horaRecife();
   const p = [];
   if (PESSOAL){
@@ -180,16 +182,36 @@ function systemPrompt(temMidia){
   p.push('O QUE VEM POR AÍ NA VERA: câmera, movimentos naturais, guarda-roupa que muda todo dia' + (PESSOAL ? ' e reconhecimento do rosto do Anderclay.' : '.'));
   if (temMidia) p.push('A pessoa enviou uma imagem ou vídeo. Comente o que você vê de forma natural e gentil. Não identifique pessoas pelo rosto e não comente corpo, idade, etnia ou saúde.');
   if (S.ofensas >= 2 && !PESSOAL) p.push('A pessoa já ofendeu mais de uma vez: encerre com educação e diga que vai chamar uma pessoa da equipe.');
-  p.push('Responda SOMENTE em JSON: {"fala":"sua resposta em pt-BR","agendamento":{"interesse":"","periodo":"","nome":""}}. Em "agendamento", deixe os campos vazios se nenhum horário foi combinado.');
+  if (extra) p.push(extra);
+  p.push('Responda SOMENTE em JSON: {"fala":"sua resposta em pt-BR","emocao":"alegre|neutra|seria|pensativa|preocupada","agendamento":{"interesse":"","periodo":"","nome":""}}. Em "agendamento", deixe os campos vazios se nenhum horário foi combinado.');
   return p.join('\n\n');
 }
 function b64(file){
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(file); });
 }
-async function chamarGemini(texto, midia){
+/* Ponto de troca para o futuro servidor vera-cerebro: se houver URL guardada (⚙️), a chamada vai para ele.
+   Contrato: POST {url}/conversa  {versao:'pessoal', modo:'chamada', mensagem, historico:[{role,text}], imagem:{mime,data}|null, sistema:'...'}  ->  {fala, emocao?, modelo?}
+   Se falhar, volta sozinha para o Gemini direto (chave deste aparelho). */
+async function cerebroRemoto(texto, midia, opts){
+  const url = (store.get(LS.cerebro) || '').trim().replace(/\/+$/, '');
+  if (!/^https:\/\//.test(url)) return null;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+    const r = await fetch(url + '/conversa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ versao: MODE, modo: opts && opts.extra ? 'chamada' : 'chat', mensagem: texto, historico: (opts && opts.hist) || S.hist.slice(0, -1).slice(-16), imagem: midia || null, sistema: systemPrompt(!!midia, opts && opts.extra) }) });
+    clearTimeout(t);
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && typeof j.fala === 'string' ? { fala: j.fala, emocao: j.emocao || null, agendamento: null, modelo: j.modelo || 'vera-cerebro' } : null;
+  } catch(e){ return null; }
+}
+async function chamarGemini(texto, midia, opts){
+  opts = opts || {};
+  const remoto = await cerebroRemoto(texto, midia, opts);
+  if (remoto) return remoto;
   const key = (store.get(LS.key) || '').trim();
   const contents = [];
-  const anteriores = S.hist.slice(0, -1); // a mensagem atual entra em 'parts' abaixo
+  const anteriores = opts.hist || S.hist.slice(0, -1); // a mensagem atual entra em 'parts' abaixo
   for (const h of anteriores.slice(-16)){
     const role = h.role === 'vera' ? 'model' : 'user';
     if (contents.length && contents[contents.length-1].role === role) contents[contents.length-1].parts.push({ text: h.text });
@@ -200,10 +222,11 @@ async function chamarGemini(texto, midia){
   if (contents.length && contents[contents.length-1].role === 'user') contents[contents.length-1].parts.push.apply(contents[contents.length-1].parts, parts);
   else contents.push({ role: 'user', parts });
   const body = {
-    system_instruction: { parts: [{ text: systemPrompt(!!midia) }] },
+    system_instruction: { parts: [{ text: systemPrompt(!!midia, opts.extra) }] },
     contents,
-    generationConfig: { temperature: PESSOAL && papoLivreLigado() ? 1.0 : 0.8, maxOutputTokens: 600, responseMimeType: 'application/json' }
+    generationConfig: { temperature: PESSOAL && papoLivreLigado() ? 1.0 : 0.8, maxOutputTokens: opts.maxTokens || 600, responseMimeType: 'application/json' }
   };
+  if (opts.thinking) body.generationConfig.thinkingConfig = { thinkingLevel: opts.thinking }; // chamada: resposta rápida (sem 'pensar' longo)
   if (PESSOAL){
     // nível mais permissivo; SEXUALLY_EXPLICIT não é enviado (fica no padrão)
     body.safetySettings = [
@@ -212,7 +235,7 @@ async function chamarGemini(texto, midia){
       { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'OFF' }
     ];
   }
-  const salvo = store.get(LS.modelo);
+  let salvo = store.get(LS.modelo); if (salvo && MODELOS.indexOf(salvo) < 0){ store.del(LS.modelo); salvo = null; } // limpa modelo antigo (ex.: 2.5 que dá 404)
   const lista = salvo ? [salvo].concat(MODELOS.filter(m => m !== salvo)) : MODELOS;
   let ultimo = '';
   for (const modelo of lista){
@@ -237,6 +260,7 @@ async function chamarGemini(texto, midia){
         body.safetySettings = body.safetySettings.map(s => ({ category: s.category, threshold: 'BLOCK_NONE' }));
         continue;
       }
+      if (r.status === 400 && /think/i.test(errTxt) && body.generationConfig.thinkingConfig){ delete body.generationConfig.thinkingConfig; continue; }
       if (r.status === 400 && /mime|json/i.test(errTxt) && body.generationConfig.responseMimeType){ delete body.generationConfig.responseMimeType; continue; }
       if (r.status === 401 || r.status === 403 || (r.status === 400 && /API[ _]?key/i.test(errTxt))) throw new Error('chave');
       break;
@@ -250,7 +274,7 @@ function parseResposta(txt, modelo){
   if (!o || typeof o.fala !== 'string') o = { fala: txt.replace(/```json|```/g, '').trim(), agendamento: null };
   const ag = o.agendamento;
   const temAg = !!(ag && ag.periodo && String(ag.periodo).trim());
-  return { fala: o.fala, agendamento: temAg ? ag : null, modelo };
+  return { fala: o.fala, emocao: typeof o.emocao === 'string' ? o.emocao : null, agendamento: temAg ? ag : null, modelo };
 }
 
 /* ---------------- cérebro local (sem chave) ---------------- */
@@ -361,6 +385,22 @@ function cerebroLocal(texto){
   return { texto: 'Deixa eu ver... posso te contar sobre o atendimento da Sarah, a gestão ou os planos. O que te interessa mais?' };
 }
 
+/* ---------------- ponte para a chamada de vídeo (chamada.js) ---------------- */
+async function pensarChamada(texto, midia, hist, extra){
+  if (temChave() || /^https:\/\//.test((store.get(LS.cerebro) || '').trim())){
+    try { const r = await chamarGemini(texto, midia, { hist: hist, extra: extra, maxTokens: 500, thinking: 'minimal' }); return { fala: corrigirTravas(r.fala), emocao: r.emocao, fonte: 'IA · ' + r.modelo }; }
+    catch(e){ if (e.message === 'chave') return { fala: 'Meu amor, a chave da IA não foi aceita. Confere ali na engrenagem, tá?', emocao: 'preocupada', fonte: 'erro: chave' }; /* cai no modo simples */ }
+  }
+  const r = cerebroLocal(texto);
+  return { fala: corrigirTravas(r.texto), emocao: null, fonte: 'modo simples' };
+}
+function expor(){
+  window.VeraTeste = { PESSOAL, temChave, pensar: pensarChamada, saudacaoLocal, horaRecife, escolherVoz: () => (vozBR = vozBR || escolherVoz()), ritmoVoz, paraFala, pararVoz, toast, somDesligado,
+    registrar: (role, texto, fonte) => { bolha(role === 'vera' ? 'vera' : 'eu', texto, fonte ? { fonte } : null); S.hist.push({ role, text: texto }); salvarHist(); },
+    modelos: MODELOS.slice(), pronto: true };
+  document.dispatchEvent(new Event('vera-pronta'));
+}
+
 /* ---------------- fluxo principal ---------------- */
 async function responder(texto, midia){
   if (S.ocupado) return;
@@ -465,6 +505,7 @@ function abrirConfig(){
   $('#cfgKey').value = k;
   $('#cfgStatus').textContent = k ? 'Inteligência ativada neste aparelho.' : 'Sem chave: a Vera usa o modo simples.';
   if (PESSOAL) $('#cfgPapo').checked = papoLivreLigado();
+  if ($('#cfgCerebro')) $('#cfgCerebro').value = store.get(LS.cerebro) || '';
   $('#cfg').classList.add('open');
 }
 function configurarConfig(){
@@ -475,6 +516,7 @@ function configurarConfig(){
     const v = $('#cfgKey').value.trim();
     if (v){ store.set(LS.key, v); store.del(LS.modelo); toast('Chave salva só neste aparelho.'); }
     if (PESSOAL) store.set(LS.papo, $('#cfgPapo').checked ? '1' : '0');
+    if ($('#cfgCerebro')){ const u = $('#cfgCerebro').value.trim(); if (u) store.set(LS.cerebro, u); else store.del(LS.cerebro); }
     atualizarSelo(); $('#cfg').classList.remove('open');
   };
   $('#cfgApagar').onclick = () => { store.del(LS.key); store.del(LS.modelo); $('#cfgKey').value = ''; $('#cfgStatus').textContent = 'Sem chave: a Vera usa o modo simples.'; atualizarSelo(); toast('Chave apagada deste aparelho.'); };
@@ -550,5 +592,6 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#entrada').addEventListener('input', e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(110, e.target.scrollHeight) + 'px'; });
   document.querySelectorAll('.chip').forEach(c => c.onclick = () => { if (!S.iniciado){ S.iniciado = true; $('#inicio').hidden = true; } responder(c.dataset.t || c.textContent, null); });
   configurarPin();
+  expor();
 });
 })();

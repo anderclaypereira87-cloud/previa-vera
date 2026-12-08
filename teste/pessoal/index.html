@@ -8,6 +8,7 @@
 <link rel="icon" href="../../assets/mark-small.png">
 <title>Vera Pessoal · teste</title>
 <link rel="stylesheet" href="../estilo.css">
+<link rel="stylesheet" href="../chamada/chamada.css">
 <style>
 .inicio{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;border:0;border-radius:999px;padding:14px 22px;font:inherit;font-weight:700;font-size:16px;background:linear-gradient(135deg,#d9b46a,#b8893c);color:#1a1205;box-shadow:0 10px 30px rgba(0,0,0,.45);cursor:pointer;white-space:nowrap}
 .inicio[hidden]{display:none}
@@ -22,6 +23,7 @@
     <a class="back" href="../../" aria-label="Voltar para a prévia">‹</a>
     <div class="ph"><img class="face" id="foto" alt="Vera"></div>
     <div class="who"><b>Vera Pessoal</b><span>Só sua · modo dono</span><span class="pill" id="selo">modo simples</span></div>
+    <button class="iconbtn" id="btnChamada" aria-label="Chamada de vídeo com a Vera" title="Chamada de vídeo">📹</button>
     <button class="iconbtn" id="som" aria-pressed="true" aria-label="Ligar ou desligar a voz">🔊</button>
     <button class="iconbtn" id="config" aria-label="Configurações">⚙️</button>
   </div>
@@ -46,6 +48,8 @@
     <label for="cfgKey">Chave da IA (fica só neste aparelho)</label>
     <input type="password" id="cfgKey" autocomplete="off" placeholder="cole a chave aqui">
     <label class="sw"><span>Modo papo livre<br><small class="mini">Informal, com gírias, humor e opinião franca. Só aqui na Vera Pessoal.</small></span><input type="checkbox" id="cfgPapo" checked></label>
+    <label for="cfgCerebro">Servidor vera-cerebro (opcional, para o futuro)</label>
+    <input type="text" id="cfgCerebro" autocomplete="off" placeholder="https://… (deixe vazio por enquanto)">
     <p class="mini" id="cfgStatus"></p>
     <div class="row"><button class="btn pri" id="cfgSalvar">Salvar</button><button class="btn" id="cfgApagar">Apagar chave</button></div>
     <div class="row"><button class="btn" id="limpar">🧹 Limpar conversa</button><button class="btn" id="cfgFechar">Fechar</button></div>
@@ -68,5 +72,6 @@
   </div>
 </div>
 <script src="../app.js"></script>
+<script src="../chamada/chamada.js"></script>
 </body>
 </html>
