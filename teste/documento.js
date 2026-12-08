@@ -108,7 +108,7 @@
         .then(function (r) { clearTimeout(to); return r.json().catch(function () { return {}; }).then(function (j) { return { st: r.status, j: j }; }); })
         .then(function (x) {
           if (!aberto) return;
-          if (x.st === 401) { try { window.veraEsquecerCodigoDono && window.veraEsquecerCodigoDono(); } catch (e) {} falha('O código do dono não foi aceito. Feche, abra de novo a Vera e digite o código quando ele for pedido.'); return; }
+          if (x.st === 429 && x.j && x.j.erro === 'limite_diario') { falha('O limite de leituras de hoje acabou. Tente amanhã.'); return; }
           if (x.st === 429) { falha('Muitas leituras em pouco tempo. Espere um minuto e tente de novo.'); return; }
           if (x.st === 503) { falha('A inteligência está sem cota por agora. Tente mais tarde.'); return; }
           if (x.st !== 200 || !x.j || !x.j.fala) { falha('Não consegui ler agora (erro ' + x.st + '). Tente de novo com mais luz.'); return; }
@@ -127,10 +127,13 @@
     function falar(texto) {
       if (!texto) return;
       if (emChamada && window.VeraChamada && VeraChamada.falar) { VeraChamada.falar(texto, 'neutra'); return; }
+      if (VT.somDesligado && VT.somDesligado()) { msg('🔇 O som está desligado. Toque no 🔊 para ouvir. O texto lido está na tela.'); return; }
       try {
-        if (VT.somDesligado && VT.somDesligado()) { VT.toast('Som desligado. Ligue o 🔊 para ouvir.'); return; }
         speechSynthesis.cancel(); VT.pararVoz && VT.pararVoz();
-        var u = new SpeechSynthesisUtterance(VT.paraFala ? VT.paraFala(texto) : texto); u.lang = 'pt-BR'; var v = VT.escolherVoz && VT.escolherVoz(); if (v) u.voice = v; u.rate = VT.ritmoVoz ? VT.ritmoVoz() : 1; speechSynthesis.speak(u);
+        var txt = VT.paraFala ? VT.paraFala(texto) : texto;
+        var opts = { voz: VT.escolherVoz && VT.escolherVoz(), rate: VT.ritmoVoz ? VT.ritmoVoz() : 1 };
+        if (window.VeraVoz) window.VeraVoz.falar(txt, opts).then(function (ok) { if (!ok && aberto) msg('🔇 A voz não tocou neste aparelho. O texto lido está na tela.'); });
+        else { var u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; if (opts.voz) u.voice = opts.voz; speechSynthesis.speak(u); }
       } catch (e) {}
     }
 

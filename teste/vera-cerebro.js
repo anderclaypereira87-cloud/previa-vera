@@ -48,7 +48,8 @@
     var url = typeof entrada === 'string' ? entrada : (entrada && entrada.url) || '';
     var base = urlDoCerebro();
     var ehCerebro = !!base && url.indexOf(base + '/') === 0;
-    if (ehCerebro && PESSOAL) {
+    var ehDocumento = ehCerebro && /\/ler-documento(\?|$)/.test(url); // 📄 não pede código do dono
+    if (ehCerebro && PESSOAL && !ehDocumento) {
       var t = token();
       if (t) {
         init = Object.assign({}, init || {});
@@ -58,7 +59,7 @@
       }
     }
     var r = await fetchOriginal.call(this, entrada, init);
-    if (ehCerebro && PESSOAL && r.ok) {
+    if (ehCerebro && PESSOAL && !ehDocumento && r.ok) {
       try {
         var j = await r.clone().json();
         if (j && j.modo_efetivo && j.modo_efetivo !== 'pessoal' && j.aviso_modo) {

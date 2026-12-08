@@ -97,7 +97,7 @@
       p.then(function (s) {
         if (fim) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
         stream = s; diag('microfone aberto');
-        var tipos = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'], tipo = '';
+        var tipos = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/ogg;codecs=opus'], tipo = '';
         for (var i = 0; i < tipos.length; i++) { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(tipos[i])) { tipo = tipos[i]; break; } }
         try { mr = tipo ? new MediaRecorder(s, { mimeType: tipo, audioBitsPerSecond: 32000 }) : new MediaRecorder(s); } catch (e) { limpar(); erro('Não consegui gravar neste navegador. Escreva a mensagem.'); return; }
         mr.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
@@ -183,5 +183,35 @@
     return ctrl;
   }
 
+  /* ---------- voz do aparelho: destravar no primeiro toque (iPhone/Safari) e avisar se não tocar ---------- */
+  var SS = window.speechSynthesis, destravada = false;
+  function destravar() {
+    if (destravada || !SS) return; destravada = true;
+    try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'pt-BR'; SS.speak(u); diag('voz destravada (1º toque)'); } catch (e) {}
+  }
+  ['touchend', 'pointerdown', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, destravar, { capture: true, passive: true }); });
+  var vozApi = {
+    destravar: destravar,
+    falar: function (texto, o) {
+      o = o || {};
+      return new Promise(function (res) {
+        if (!SS || !texto) { res(false); return; }
+        if (o.mudo) { diag('som desligado: só texto'); res(false); return; }
+        var feito = false, iniciou = false;
+        var fim = function (ok) { if (feito) return; feito = true; clearTimeout(wd1); clearTimeout(wd2); res(ok); };
+        var wd1 = setTimeout(function () { if (!iniciou) { diag('a voz não começou'); fim(false); } }, 2200);
+        var wd2 = setTimeout(function () { fim(iniciou); }, Math.min(90000, String(texto).length * 140 + 6000));
+        try {
+          var u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; if (o.voz) u.voice = o.voz; u.rate = o.rate || 1; u.pitch = o.pitch || 1.05;
+          u.onstart = function () { iniciou = true; if (o.aoComecar) o.aoComecar(); };
+          u.onend = function () { fim(iniciou); };
+          u.onerror = function (e) { diag('erro de voz: ' + ((e && e.error) || '?')); fim(false); };
+          if (SS.speaking || SS.pending) SS.cancel();
+          SS.speak(u);
+        } catch (e) { fim(false); }
+      });
+    }
+  };
+  window.VeraVoz = vozApi;
   window.VeraOuvir = { iniciar: iniciar, diag: diag, ativo: function () { return !!atual; }, cancelar: function () { if (atual) atual.cancelar(); }, temReconhecimento: !!SR };
 })();

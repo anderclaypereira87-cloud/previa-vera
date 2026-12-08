@@ -134,19 +134,17 @@ function falarClip(nome){
 }
 function falarTexto(texto){
   return new Promise(res => {
-    if (!('speechSynthesis' in window) || somDesligado()) return res();
+    if (!('speechSynthesis' in window) || !texto) return res();
+    if (somDesligado()){ statusMic('🔇 O som está desligado. Toque no 🔊 lá em cima para ouvir a Vera. A resposta está escrita acima.', 7000); return res(); }
     pararVoz();
-    const u = new SpeechSynthesisUtterance(paraFala(texto));
-    u.lang = 'pt-BR';
     vozBR = vozBR || escolherVoz();
-    if (vozBR) u.voice = vozBR;
-    u.rate = ritmoVoz();
-    u.pitch = 1.05;
-    u.onstart = () => $('.top').classList.add('falando');
-    u.onend = u.onerror = () => { $('.top').classList.remove('falando'); res(); };
-    speechSynthesis.speak(u);
+    const opts = { voz: vozBR, rate: ritmoVoz(), pitch: 1.05, aoComecar: () => $('.top').classList.add('falando') };
+    const feito = ok => { $('.top').classList.remove('falando'); if (!ok) statusMic('🔇 A voz não tocou neste aparelho. A resposta da Vera está escrita acima.', 8000); res(); };
+    if (window.VeraVoz) window.VeraVoz.falar(VT_paraFala(texto), opts).then(feito);
+    else { const u = new SpeechSynthesisUtterance(VT_paraFala(texto)); u.lang = 'pt-BR'; if (vozBR) u.voice = vozBR; u.onend = u.onerror = () => feito(true); speechSynthesis.speak(u); }
   });
 }
+function VT_paraFala(t){ try { return paraFala(t); } catch(e){ return t; } }
 
 /* ---------------- Gemini (chave só neste aparelho) ---------------- */
 // Ordem: principal, depois os fallbacks (modelos antigos que dão 404 ficam de fora).
@@ -404,8 +402,9 @@ function expor(){
 
 /* ---------------- fluxo principal ---------------- */
 async function responder(texto, midia){
-  if (S.ocupado) return;
-  S.ocupado = true;
+  if (S.ocupado){ if (Date.now() - (S.ocupadoDesde || 0) < 25000){ statusMic('⏳ A Vera ainda está respondendo a mensagem anterior. Espere um instante.', 4000); return; } }
+  S.ocupado = true; S.ocupadoDesde = Date.now();
+  try {
   pararVoz();
   bolha('eu', texto || (midia ? (midia.tipo === 'video' ? '🎬 Vídeo enviado' : '📷 Foto enviada') : ''), midia ? { midia: midia.preview } : null);
   S.hist.push({ role: 'user', text: texto || (midia ? '[enviou ' + (midia.tipo === 'video' ? 'um vídeo' : 'uma foto') + ']' : '') });
@@ -437,8 +436,10 @@ async function responder(texto, midia){
     mostrarResumo();
   }
   S.ocupado = false;
+  if (!resp || !resp.texto){ resp = { texto: 'Desculpa, não consegui responder agora. Pode repetir?', clip: null }; bolha('vera', resp.texto); }
   if (resp.clip){ await falarClip(resp.clip); if (resp.clipDepois) await falarTexto(resp.clipDepois); }
   else await falarTexto(resp.texto);
+  } catch (e) { S.ocupado = false; sistema('Não consegui responder agora. Tente de novo.'); }
 }
 async function iniciar(){
   if (S.iniciado) return;
