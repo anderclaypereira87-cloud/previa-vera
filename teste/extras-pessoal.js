@@ -73,8 +73,13 @@
   document.body.appendChild(falar);
   falar.onclick = function () {
     var mic = document.getElementById('mic');
-    if (mic) { mic.click(); falar.classList.toggle('ouvindo'); falar.querySelector('span').textContent = falar.classList.contains('ouvindo') ? 'Pode falar…' : 'Toque para falar'; }
+    if (mic) mic.click(); // o estado do botão acompanha o do microfone (observador abaixo)
   };
+  (function () {
+    var mic = document.getElementById('mic'); if (!mic) return;
+    function sync() { var on = mic.classList.contains('ouvindo'); falar.classList.toggle('ouvindo', on); falar.querySelector('span').textContent = on ? 'Pode falar… (toque para parar)' : 'Toque para falar'; }
+    new MutationObserver(sync).observe(mic, { attributes: true, attributeFilter: ['class'] }); sync();
+  })();
   function facilLigado() { return get(LS_FACIL) === '1'; }
   function aplicarFacil() {
     document.body.classList.toggle('xp-facil', facilLigado());

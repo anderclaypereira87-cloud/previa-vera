@@ -12,7 +12,6 @@ if (!VT.PESSOAL) return;
 const $ = s => document.querySelector(s);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const EXTRA = 'CHAMADA DE VÍDEO: você está numa chamada de vídeo falada com o Anderclay; ele te ouve pela voz. Responda como se fala numa ligação: 1 a 2 frases curtas (no máximo 35 palavras), sem listas, sem markdown, sem emojis e sem endereços de internet. ' +
   'Você só o enxerga quando vier uma imagem da câmera dele (um quadro de vez em quando): se vier, comente de forma natural e gentil, sem descrever tudo toda vez, e nunca comente corpo, idade ou saúde. Não identifique outras pessoas pelo rosto. ' +
   'Se não entendeu, peça com jeitinho para ele repetir. Preencha "emocao" conforme o clima da conversa. Nada de conteúdo sexual explícito.';
@@ -24,7 +23,8 @@ el.innerHTML = '<canvas id="cAv"></canvas><div class="c-toque" id="cToque"></div
   '<div class="c-aviso" id="cAviso"></div>' +
   '<div class="c-mini" id="cMini"><video id="cCam" muted playsinline></video><b>● Câmera ligada · só a IA vê, nada é gravado</b></div>' +
   '<div class="c-legenda"><span class="eu" id="cEu"></span><span class="vera" id="cVera"></span></div>' +
-  '<div class="c-barra"><button class="c-btn" id="cMudo" aria-pressed="false" aria-label="Silenciar microfone" title="Mudo">🎙️</button>' +
+  '<div class="c-barra"><button class="c-btn" id="cMudo" aria-pressed="false" aria-label="Falar com a Vera" title="Toque para falar">🎙️</button>' +
+  '<button class="c-btn peq" id="cMaos" aria-pressed="false" aria-label="Mãos livres: ouvir sozinha depois que a Vera falar" title="Mãos livres">🔁</button>' +
   '<button class="c-btn" id="cCamBtn" aria-pressed="false" aria-label="Ligar ou desligar a câmera" title="Câmera">📷</button>' +
   '<button class="c-btn desligar" id="cDesligar" aria-label="Desligar a chamada" title="Desligar">📞</button></div>' +
   '<div class="c-conectando" id="cConectando"><i></i><span>Ligando para a Vera…</span></div>';
@@ -116,10 +116,10 @@ function quadro(ts){
 }
 
 /* ---------- estado da chamada ---------- */
-let ativa = false, estado = 'parada', mudo = false, camOn = false, camStream = null, t0 = 0, timerT = null, wake = null;
-let rec = null, interino = '', finalTxt = '', cicloOuvir = 0, silencioT = null, silencios = 0, turnos = 0, ultimoQuadro = 0, hist = [], gen = 0;
+let ativa = false, estado = 'parada', camOn = false, camStream = null, t0 = 0, timerT = null, wake = null;
+let interino = '', turnos = 0, ultimoQuadro = 0, hist = [], gen = 0;
 let audioCtx = null, audioAtual = null, interromper = null;
-const ESTADOS = { conectando: 'Conectando…', ouvindo: 'Ouvindo…', pensando: 'Pensando…', falando: 'Falando', mudo: 'Mudo', encerrada: 'Encerrada' };
+const ESTADOS = { conectando: 'Conectando…', ouvindo: 'Ouvindo… fale agora', transcrevendo: 'Entendendo…', pensando: 'Pensando…', falando: 'Falando', espera: 'Toque no 🎙️ para falar', encerrada: 'Encerrada' };
 function setEstado(e){ estado = e; const x = $('#cEstado'); x.textContent = ESTADOS[e] || e; x.className = 'c-estado ' + e; window.VeraChamada.estado = e; }
 let avisoT; function aviso(t){ const a = $('#cAviso'); a.textContent = t || ''; a.classList.toggle('on', !!t); clearTimeout(avisoT); if (t) avisoT = setTimeout(() => a.classList.remove('on'), 9000); }
 function legenda(eu, vera){ if (eu !== undefined) $('#cEu').textContent = eu; if (vera !== undefined) $('#cVera').textContent = vera; }
@@ -152,7 +152,7 @@ function frase(f, meuGen){
     } catch(e){}
   });
 }
-function voltarAOuvir(meu){ if (!ativa || meu !== gen) return; if (mudo){ setEstado('mudo'); return; } setEstado('ouvindo'); ouvir(); }
+function voltarAOuvir(meu){ if (!ativa || meu !== gen) return; setEstado('espera'); if (maosLivres) setTimeout(() => { if (ativa && meu === gen && estado === 'espera') escutar(true); }, 900); }
 async function falarTexto(texto, emocao){
   const meu = gen; setEstado('falando'); pararOuvir(); vies(emocao); legenda(undefined, texto);
   for (const f of dividir(texto)){ if (!ativa || meu !== gen) break; await frase(f, meu); }
@@ -169,32 +169,26 @@ async function falarClip(nome){
   usandoAudio = false; interromper = null; audioAtual = null; return meu === gen;
 }
 
-/* ---------- ouvir (microfone contínuo) ---------- */
-function pararOuvir(){ clearTimeout(silencioT); if (rec){ const r = rec; rec = null; r.onend = r.onerror = r.onresult = null; try { r.abort(); } catch(e){} } }
-function ouvir(){
-  if (!ativa || mudo || estado === 'pensando' || estado === 'falando') return;
-  if (!SR){ aviso('Este navegador não reconhece voz. Use o Chrome no Android.'); setEstado('ouvindo'); return; }
-  pararOuvir(); setEstado('ouvindo'); interino = ''; finalTxt = ''; const meu = ++cicloOuvir;
-  const r = new SR(); rec = r; r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-  r.onresult = e => { let it = '', fi = ''; for (let i = e.resultIndex; i < e.results.length; i++){ const t = e.results[i][0].transcript; if (e.results[i].isFinal) fi += t; else it += t; } if (fi) finalTxt += ' ' + fi; interino = it; legenda((finalTxt + ' ' + it).trim()); resetSilencio(); };
-  r.onerror = e => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){ aviso('Permita o microfone no Chrome (cadeado ao lado do endereço) para falar com a Vera.'); mudo = true; atualizaMudo(); }
-    else if (e.error === 'network'){ aviso('O reconhecimento de voz precisa de internet.'); }
-    else if (e.error === 'audio-capture'){ aviso('Não achei microfone neste aparelho.'); }
-  };
-  r.onend = () => {
-    if (meu !== cicloOuvir || rec !== r) return; rec = null;
-    const texto = (finalTxt || interino).trim();
-    if (texto.length >= 2 && ativa && !mudo) { turno(texto); return; }
-    if (ativa && !mudo && estado === 'ouvindo') setTimeout(ouvir, 250);
-  };
-  try { r.start(); } catch(e){ setTimeout(ouvir, 600); }
-  resetSilencio();
+/* ---------- ouvir: só quando a pessoa toca no 🎙️, para sozinho e NUNCA reinicia sozinho ---------- */
+let ctrlOuvir = null, vaziosAuto = 0;
+let maosLivres = false; try { maosLivres = localStorage.getItem('vera_maos_livres') === '1'; } catch(e){}
+function pararOuvir(){ if (ctrlOuvir){ const c = ctrlOuvir; ctrlOuvir = null; try { c.cancelar(); } catch(e){} } }
+function salvarMaos(){ try { localStorage.setItem('vera_maos_livres', maosLivres ? '1' : '0'); } catch(e){} $('#cMaos').setAttribute('aria-pressed', maosLivres ? 'true' : 'false'); }
+function escutar(auto){
+  if (!ativa || estado === 'pensando' || estado === 'transcrevendo' || ctrlOuvir) return;
+  if (!window.VeraOuvir){ aviso('A entrada de voz não carregou. Recarregue a página.'); setEstado('espera'); return; }
+  if (!auto){ try { speechSynthesis.cancel(); } catch(e){} } // toque explícito: ela se cala. No automático, VeraOuvir recusa se ela estiver falando
+  const meu = gen; interino = ''; aviso('');
+  const c = VeraOuvir.iniciar({ auto: !!auto,
+    aoEstado: e => { if (!ativa || meu !== gen) return; setEstado(e === 'ouvindo' ? 'ouvindo' : 'transcrevendo'); atualizaMudo(); },
+    aoParcial: t => { if (ativa && meu === gen) legenda(t); },
+    aoTexto: t => { ctrlOuvir = null; vaziosAuto = 0; atualizaMudo(); if (ativa && meu === gen) turno(t); },
+    aoVazio: () => { ctrlOuvir = null; atualizaMudo(); if (!ativa || meu !== gen) return; setEstado('espera'); legenda('', '');
+      if (auto && ++vaziosAuto >= 2){ maosLivres = false; salvarMaos(); aviso('Mãos livres desligado porque não ouvi nada. Toque no 🎙️ para falar.'); } else aviso('Não ouvi nada. Toque no 🎙️ e fale perto do aparelho.'); },
+    aoErro: m => { ctrlOuvir = null; atualizaMudo(); if (!ativa || meu !== gen) return; setEstado('espera'); maosLivres = false; salvarMaos(); aviso(m); }
+  });
+  if (c){ ctrlOuvir = c; setEstado('ouvindo'); atualizaMudo(); } else if (!auto) setEstado('espera');
 }
-function resetSilencio(){ clearTimeout(silencioT); if (!ativa || mudo) return; silencioT = setTimeout(async () => {
-  if (estado !== 'ouvindo' || silencios >= 2) return; silencios++;
-  const l = ['Tá por aí, meu amor?', 'Se quiser, é só falar. Tô aqui.', 'Posso ficar em silêncio também, viu? Sem pressa.'][silencios - 1] || 'Tô aqui.';
-  const m = gen; await falarTexto(l, 'neutra'); voltarAOuvir(m); }, 45000); }
 
 /* ---------- um turno: você fala -> ela pensa -> responde -> volta a ouvir ---------- */
 function quadroCamera(){
@@ -203,7 +197,7 @@ function quadroCamera(){
   const d = c.toDataURL('image/jpeg', 0.6).split(',')[1]; ultimoQuadro = Date.now(); return { mime: 'image/jpeg', data: d }; // fica só na memória, vai para a IA e é descartado
 }
 async function turno(texto){
-  if (!ativa) return; const meu = gen; pararOuvir(); setEstado('pensando'); silencios = 0; legenda(texto, ''); vies('pensativa');
+  if (!ativa) return; const meu = gen; pararOuvir(); setEstado('pensando'); legenda(texto, ''); vies('pensativa');
   const midia = (camOn && (turnos % 2 === 0 || Date.now() - ultimoQuadro > 20000)) ? quadroCamera() : null; turnos++;
   const antes = hist.slice(-14); hist.push({ role: 'user', text: texto });
   let r; try { r = await VT.pensar(texto, midia, antes, EXTRA); } catch(e){ r = { fala: 'Opa, deu um tropeço aqui. Pode repetir, meu amor?', emocao: 'preocupada', fonte: 'erro' }; }
@@ -222,13 +216,20 @@ async function alternarCamera(){
   }
   $('#cMini').classList.toggle('on', camOn); $('#cCamBtn').setAttribute('aria-pressed', camOn ? 'true' : 'false');
 }
-function atualizaMudo(){ $('#cMudo').setAttribute('aria-pressed', mudo ? 'true' : 'false'); $('#cMudo').textContent = mudo ? '🔇' : '🎙️'; }
-function alternarMudo(){ mudo = !mudo; atualizaMudo(); if (mudo){ pararOuvir(); if (estado === 'ouvindo') setEstado('mudo'); } else { aviso(''); if (estado === 'mudo' || estado === 'ouvindo') { setEstado('ouvindo'); ouvir(); } } }
+function atualizaMudo(){ const ou = !!ctrlOuvir; $('#cMudo').setAttribute('aria-pressed', ou ? 'true' : 'false'); $('#cMudo').textContent = ou ? '■' : '🎙️'; $('#cMudo').setAttribute('aria-label', ou ? 'Parar de falar (terminei)' : 'Falar com a Vera'); }
+function tocouMic(){
+  if (!ativa) return;
+  if (ctrlOuvir){ ctrlOuvir.parar(); return; }   // terminei de falar
+  if (estado === 'falando'){ gen++; if (interromper) interromper(); M.falando = false; usandoAudio = false; setEstado('espera'); } // interrompe a Vera e já ouve
+  if (estado === 'pensando' || estado === 'transcrevendo' || estado === 'conectando') return;
+  escutar(false);
+}
+function alternarMaos(){ maosLivres = !maosLivres; vaziosAuto = 0; salvarMaos(); aviso(maosLivres ? 'Mãos livres ligado: depois que eu falar, eu ouço uma vez sozinha.' : 'Mãos livres desligado: toque no 🎙️ para falar.'); }
 
 /* ---------- ligar / desligar ---------- */
 async function wakeLock(){ try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch(e){} }
 async function ligar(){
-  if (ativa) return; ativa = true; gen++; mudo = false; hist = []; turnos = 0; silencios = 0; atualizaMudo(); aviso(''); legenda('', '');
+  if (ativa) return; ativa = true; gen++; hist = []; turnos = 0; vaziosAuto = 0; ctrlOuvir = null; atualizaMudo(); salvarMaos(); aviso(''); legenda('', '');
   el.classList.add('aberta'); $('#cConectando').classList.remove('off'); setEstado('conectando'); ajustarCanvas(); wakeLock();
   try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch(e){}
   try { await carregarAvatar(); } catch(e){ aviso('Não consegui carregar o rosto da Vera (' + e.message + ').'); }
@@ -239,19 +240,19 @@ async function ligar(){
   const ok = await falarClip(g.clip);   // voz original da Vera (Francisca), boca pelo volume real do áudio
   if (!ativa || meu !== gen) return;
   if (!ok) await falarTexto(g.texto, 'alegre');
-  vies('neutra'); voltarAOuvir(meu);
+  vies('neutra'); voltarAOuvir(meu); aviso('Toque no 🎙️ para falar. Toque de novo quando terminar.');
 }
 function desligar(){
-  if (!ativa) return; ativa = false; gen++; pararOuvir(); try { speechSynthesis.cancel(); } catch(e){} if (audioAtual) { try { audioAtual.pause(); } catch(e){} audioAtual = null; }
+  if (!ativa) return; ativa = false; gen++; pararOuvir(); atualizaMudo(); try { speechSynthesis.cancel(); } catch(e){} if (audioAtual) { try { audioAtual.pause(); } catch(e){} audioAtual = null; }
   usandoAudio = false; M.falando = false; clearInterval(timerT); const dur = Math.floor((Date.now() - t0) / 1000);
   if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; camOn = false; $('#cCam').srcObject = null; $('#cMini').classList.remove('on'); $('#cCamBtn').setAttribute('aria-pressed', 'false');
   try { if (wake) wake.release(); } catch(e){} wake = null; setEstado('encerrada'); el.classList.remove('aberta');
   VT.toast('Chamada encerrada · ' + Math.floor(dur / 60) + ' min ' + (dur % 60) + ' s');
 }
 function tocouNaTela(){ if (estado === 'falando' && interromper){ gen++; interromper(); M.falando = false; usandoAudio = false; const m = gen; setTimeout(() => voltarAOuvir(m), 200); } }
-document.addEventListener('visibilitychange', () => { if (!ativa) return; if (document.hidden) pararOuvir(); else { wakeLock(); if (estado === 'ouvindo' || estado === 'mudo') ouvir(); } });
+document.addEventListener('visibilitychange', () => { if (!ativa) return; if (document.hidden){ pararOuvir(); atualizaMudo(); if (estado === 'ouvindo' || estado === 'transcrevendo') setEstado('espera'); } else wakeLock(); });
 $('#btnChamada').onclick = () => { const p = $('#pin'); if (p && p.classList.contains('open')) return; ligar(); };
-$('#cDesligar').onclick = desligar; $('#cMudo').onclick = alternarMudo; $('#cCamBtn').onclick = alternarCamera; $('#cToque').onclick = tocouNaTela;
+$('#cDesligar').onclick = desligar; $('#cMudo').onclick = tocouMic; $('#cMaos').onclick = alternarMaos; $('#cCamBtn').onclick = alternarCamera; $('#cToque').onclick = tocouNaTela;
 window.VeraChamada = { estado: 'parada', ligada: () => ativa, nivelBoca: () => M.nivel, fonte: '', ultimaFala: '', ligar, desligar };
 });
 })();

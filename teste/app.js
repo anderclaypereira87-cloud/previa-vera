@@ -455,22 +455,30 @@ async function iniciar(){
 }
 
 /* ---------------- microfone ---------------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, ouvindo = false;
+let ctrlMic = null, statusT = null;
+function statusMic(t, ms){
+  let el = $('#vstatus');
+  if (!el){ el = document.createElement('div'); el.id = 'vstatus'; el.setAttribute('role', 'status'); el.style.cssText = 'display:none;margin:0 10px 6px;padding:8px 12px;border-radius:12px;background:rgba(20,24,40,.92);color:#fff;font-size:15px;line-height:1.35;border:1px solid rgba(217,180,106,.5)'; const c = $('.composer'); c.parentNode.insertBefore(el, c); }
+  clearTimeout(statusT); el.textContent = t || ''; el.style.display = t ? 'block' : 'none';
+  if (t && ms) statusT = setTimeout(() => { el.style.display = 'none'; }, ms);
+}
 function configurarMic(){
   const b = $('#mic');
-  if (!SR){ b.hidden = true; $('#entrada').placeholder = 'Escreva aqui para a Vera…'; return; }
+  if (!window.VeraOuvir){ b.hidden = true; $('#entrada').placeholder = 'Escreva aqui para a Vera…'; return; }
+  const repor = () => { ctrlMic = null; b.classList.remove('ouvindo'); b.textContent = '🎙️'; };
   b.onclick = () => {
     if (!S.iniciado){ S.iniciado = true; $('#inicio').hidden = true; }
-    if (ouvindo){ try { rec.stop(); } catch(e){} return; }
-    pararVoz();
-    rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false;
-    let final = '';
-    rec.onstart = () => { ouvindo = true; b.classList.add('ouvindo'); b.textContent = '■'; };
-    rec.onresult = e => { let txt = ''; for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript; final = txt; $('#entrada').value = txt; };
-    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Permita o microfone no navegador para falar com a Vera.'); else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Não consegui ouvir. Tente de novo ou escreva.'); };
-    rec.onend = () => { ouvindo = false; b.classList.remove('ouvindo'); b.textContent = '🎙️'; const t = final.trim(); $('#entrada').value = ''; if (t) responder(t, null); };
-    try { rec.start(); } catch(e){}
+    if (ctrlMic && ctrlMic.ativo()){ ctrlMic.parar(); return; }   // segundo toque: terminei de falar
+    pararVoz();                                                    // ela se cala antes de ouvir
+    statusMic('');
+    ctrlMic = VeraOuvir.iniciar({
+      aoEstado: e => { if (e === 'ouvindo'){ b.classList.add('ouvindo'); b.textContent = '■'; statusMic('🎙️ Ouvindo… fale agora. Toque no ■ quando terminar.'); } else { b.classList.remove('ouvindo'); b.textContent = '…'; statusMic('⏳ Entendendo o que você disse…'); } },
+      aoParcial: t => { $('#entrada').value = t; },
+      aoTexto: t => { repor(); statusMic(''); $('#entrada').value = ''; responder(t, null); },
+      aoVazio: () => { repor(); $('#entrada').value = ''; statusMic('Não ouvi nada. Toque no 🎙️ e fale perto do aparelho.', 6000); },
+      aoErro: m => { repor(); $('#entrada').value = ''; statusMic(m, 14000); }
+    });
+    if (ctrlMic){ b.classList.add('ouvindo'); b.textContent = '■'; statusMic('🎙️ Abrindo o microfone…'); }
   };
 }
 

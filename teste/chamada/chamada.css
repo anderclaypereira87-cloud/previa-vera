@@ -28,3 +28,8 @@
 #chamada .c-conectando.off{opacity:0;pointer-events:none}
 #chamada .c-conectando i{display:block;width:12px;height:12px;border-radius:50%;background:#d9b46a;animation:cpulse 1s infinite}
 @keyframes cpulse{0%{box-shadow:0 0 0 0 rgba(217,180,106,.7)}100%{box-shadow:0 0 0 22px rgba(217,180,106,0)}}
+
+#chamada .c-estado.espera{border-color:#f3dca6;color:#fff3cf}
+#chamada .c-estado.transcrevendo{border-color:#93c5fd;color:#dbeafe}
+#chamada .c-btn.peq{width:46px;height:46px;font-size:19px;align-self:center}
+#chamada #cMudo[aria-pressed=true]{background:#ff7a7a;color:#fff}
