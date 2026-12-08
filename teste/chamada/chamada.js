@@ -8,25 +8,30 @@
 const BASEURL = document.currentScript.src.replace(/[^/]*$/, '');
 function pronto(fn){ if (window.VeraTeste && window.VeraTeste.pronto) fn(window.VeraTeste); else document.addEventListener('vera-pronta', () => fn(window.VeraTeste), { once: true }); }
 pronto(function(VT){
-if (!VT.PESSOAL) return;
 const $ = s => document.querySelector(s);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const EXTRA = 'CHAMADA DE VÍDEO: você está numa chamada de vídeo falada com o Anderclay; ele te ouve pela voz. Responda como se fala numa ligação: 1 a 2 frases curtas (no máximo 35 palavras), sem listas, sem markdown, sem emojis e sem endereços de internet. ' +
+const EXTRA_PESSOAL = 'CHAMADA DE VÍDEO: você está numa chamada de vídeo falada com o Anderclay; ele te ouve pela voz. Responda como se fala numa ligação: 1 a 2 frases curtas (no máximo 35 palavras), sem listas, sem markdown, sem emojis e sem endereços de internet. ' +
   'Você só o enxerga quando vier uma imagem da câmera dele (um quadro de vez em quando): se vier, comente de forma natural e gentil, sem descrever tudo toda vez, e nunca comente corpo, idade ou saúde. Não identifique outras pessoas pelo rosto. ' +
   'Se não entendeu, peça com jeitinho para ele repetir. Preencha "emocao" conforme o clima da conversa. Nada de conteúdo sexual explícito.';
+const EXTRA_CLIENTE = 'CHAMADA DE VÍDEO: você está numa chamada de vídeo falada com um cliente interessado nos serviços da APS Development, e representa a empresa. Ele te ouve pela voz. Responda como se fala numa ligação: 1 a 2 frases curtas (no máximo 35 palavras), sem listas, sem markdown, sem emojis e sem endereços de internet. Seja simpática, educada e profissional. ' +
+  'Você só enxerga quando vier uma imagem da câmera dele (um quadro por fala): se vier, comente com naturalidade e educação, só se ajudar a conversa, sem descrever tudo toda vez; nunca comente corpo, aparência, idade ou saúde e nunca identifique ninguém pelo rosto. ' +
+  'Nunca invente preços (use "valor a confirmar com a equipe"). Se não entendeu, peça com educação para repetir. Preencha "emocao" conforme o clima da conversa. Nada de conteúdo sexual.';
+const PEDIDO_OLHAR = '(A pessoa tocou no botão "Olha pra mim".) Olhe a imagem da câmera agora e diga, com naturalidade e educação, o que você vê no ambiente e no que ela está mostrando. Não identifique ninguém e não comente aparência física.';
+
 
 /* ---------- interface ---------- */
 const el = document.createElement('div'); el.id = 'chamada'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Chamada de vídeo com a Vera');
 el.innerHTML = '<canvas id="cAv"></canvas><div class="c-toque" id="cToque"></div>' +
   '<div class="c-topo"><div class="c-nome">Vera<small id="cTempo">00:00</small></div><div class="c-estado" id="cEstado">Conectando…</div></div>' +
   '<div class="c-aviso" id="cAviso"></div>' +
-  '<div class="c-mini" id="cMini"><video id="cCam" muted playsinline></video><b>● Câmera ligada · só a IA vê, nada é gravado</b></div>' +
+  '<div class="c-mini" id="cMini"><video id="cCam" muted playsinline></video><b>● Câmera ligada · 1 imagem por fala, nada é gravado</b></div>' +
   '<div class="c-legenda"><span class="eu" id="cEu"></span><span class="vera" id="cVera"></span></div>' +
   '<div class="c-barra"><button class="c-btn" id="cMudo" aria-pressed="false" aria-label="Falar com a Vera" title="Toque para falar">🎙️</button>' +
   '<button class="c-btn peq" id="cMaos" aria-pressed="false" aria-label="Mãos livres: ouvir sozinha depois que a Vera falar" title="Mãos livres">🔁</button>' +
   '<button class="c-btn" id="cCamBtn" aria-pressed="false" aria-label="Ligar ou desligar a câmera" title="Câmera">📷</button>' +
   '<button class="c-btn desligar" id="cDesligar" aria-label="Desligar a chamada" title="Desligar">📞</button></div>' +
+  '<div class="c-extras"><button class="c-pill" id="cOlhar" type="button">👀 Olha pra mim</button>' + (VT.PESSOAL ? '<button class="c-pill" id="cDoc" type="button">📄 Ler documento</button>' : '') + '</div>' +
   '<div class="c-conectando" id="cConectando"><i></i><span>Ligando para a Vera…</span></div>';
 document.body.appendChild(el);
 
@@ -196,13 +201,13 @@ function quadroCamera(){
   const c = document.createElement('canvas'); const w = 384; c.width = w; c.height = Math.round(v.videoHeight * w / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
   const d = c.toDataURL('image/jpeg', 0.6).split(',')[1]; ultimoQuadro = Date.now(); return { mime: 'image/jpeg', data: d }; // fica só na memória, vai para a IA e é descartado
 }
-async function turno(texto){
-  if (!ativa) return; const meu = gen; pararOuvir(); setEstado('pensando'); legenda(texto, ''); vies('pensativa');
-  const midia = (camOn && (turnos % 2 === 0 || Date.now() - ultimoQuadro > 20000)) ? quadroCamera() : null; turnos++;
-  const antes = hist.slice(-14); hist.push({ role: 'user', text: texto });
-  let r; try { r = await VT.pensar(texto, midia, antes, EXTRA); } catch(e){ r = { fala: 'Opa, deu um tropeço aqui. Pode repetir, meu amor?', emocao: 'preocupada', fonte: 'erro' }; }
+async function turno(texto, exibir){
+  if (!ativa) return; const meu = gen; pararOuvir(); setEstado('pensando'); legenda(exibir || texto, ''); vies('pensativa');
+  const midia = camOn ? quadroCamera() : null; turnos++;   // no máximo 1 quadro por fala; vai só para a IA e é descartado
+  const antes = hist.slice(-14); hist.push({ role: 'user', text: exibir || texto });
+  let r; try { r = await VT.pensar(texto, midia, antes, VT.PESSOAL ? EXTRA_PESSOAL : EXTRA_CLIENTE); } catch(e){ r = { fala: 'Opa, deu um tropeço aqui. Pode repetir, por favor?', emocao: 'preocupada', fonte: 'erro' }; }
   if (!ativa || meu !== gen) return;
-  hist.push({ role: 'vera', text: r.fala }); VT.registrar('user', texto); VT.registrar('vera', r.fala, 'chamada de vídeo · ' + r.fonte);
+  hist.push({ role: 'vera', text: r.fala }); VT.registrar('user', exibir || texto); VT.registrar('vera', r.fala, 'chamada de vídeo · ' + r.fonte);
   window.VeraChamada.fonte = r.fonte; window.VeraChamada.ultimaFala = r.fala;
   await falarTexto(r.fala, r.emocao || 'neutra'); voltarAOuvir(meu);
 }
@@ -211,7 +216,7 @@ async function turno(texto){
 async function alternarCamera(){
   if (camOn){ if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; camOn = false; $('#cCam').srcObject = null; }
   else {
-    try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false }); $('#cCam').srcObject = camStream; await $('#cCam').play(); camOn = true; }
+    try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false }); $('#cCam').srcObject = camStream; await $('#cCam').play(); camOn = true; aviso('Câmera ligada. A Vera olha 1 imagem a cada fala, só para conversar melhor. Nada é gravado nem guardado. Para desligar, toque no 📷.'); }
     catch(e){ aviso('Sem permissão da câmera. Tudo bem: a chamada segue só com voz.'); setTimeout(() => aviso(''), 4500); camOn = false; }
   }
   $('#cMini').classList.toggle('on', camOn); $('#cCamBtn').setAttribute('aria-pressed', camOn ? 'true' : 'false');
@@ -225,6 +230,23 @@ function tocouMic(){
   escutar(false);
 }
 function alternarMaos(){ maosLivres = !maosLivres; vaziosAuto = 0; salvarMaos(); aviso(maosLivres ? 'Mãos livres ligado: depois que eu falar, eu ouço uma vez sozinha.' : 'Mãos livres desligado: toque no 🎙️ para falar.'); }
+
+
+/* ---------- câmera: ajudas para "Olha pra mim" e "Ler documento" ---------- */
+function pausarCamera(){ // devolve true se a câmera da frente estava ligada
+  const estava = camOn; if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; camOn = false; $('#cCam').srcObject = null;
+  $('#cMini').classList.remove('on'); $('#cCamBtn').setAttribute('aria-pressed', 'false'); return estava;
+}
+function pausarEscuta(){ pararOuvir(); atualizaMudo(); try { speechSynthesis.cancel(); } catch(e){} if (estado === 'ouvindo' || estado === 'falando') setEstado('espera'); }
+function retomar(religarCamera){ if (ativa && estado !== 'pensando') setEstado('espera'); if (religarCamera && ativa && !camOn) alternarCamera(); } // chamado direto num toque (iPhone)
+async function falarFora(texto, emocao){ if (!ativa) return; const m = gen; await falarTexto(texto, emocao || 'neutra'); voltarAOuvir(m); }
+async function olharAgora(){
+  if (!ativa || estado === 'pensando' || estado === 'transcrevendo' || estado === 'conectando') return;
+  pararOuvir(); atualizaMudo();
+  if (estado === 'falando'){ gen++; if (interromper) interromper(); M.falando = false; usandoAudio = false; }
+  if (!camOn){ const p = alternarCamera(); await p; if (!camOn) { setEstado('espera'); return; } await new Promise(r => setTimeout(r, 450)); }
+  turno(PEDIDO_OLHAR, 'Olha pra mim 👀');
+}
 
 /* ---------- ligar / desligar ---------- */
 async function wakeLock(){ try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch(e){} }
@@ -252,7 +274,8 @@ function desligar(){
 function tocouNaTela(){ if (estado === 'falando' && interromper){ gen++; interromper(); M.falando = false; usandoAudio = false; const m = gen; setTimeout(() => voltarAOuvir(m), 200); } }
 document.addEventListener('visibilitychange', () => { if (!ativa) return; if (document.hidden){ pararOuvir(); atualizaMudo(); if (estado === 'ouvindo' || estado === 'transcrevendo') setEstado('espera'); } else wakeLock(); });
 $('#btnChamada').onclick = () => { const p = $('#pin'); if (p && p.classList.contains('open')) return; ligar(); };
-$('#cDesligar').onclick = desligar; $('#cMudo').onclick = tocouMic; $('#cMaos').onclick = alternarMaos; $('#cCamBtn').onclick = alternarCamera; $('#cToque').onclick = tocouNaTela;
-window.VeraChamada = { estado: 'parada', ligada: () => ativa, nivelBoca: () => M.nivel, fonte: '', ultimaFala: '', ligar, desligar };
+$('#cDesligar').onclick = desligar; $('#cMudo').onclick = tocouMic; $('#cMaos').onclick = alternarMaos; $('#cOlhar').onclick = olharAgora;
+if ($('#cDoc')) $('#cDoc').onclick = () => { if (window.VeraDocumento) window.VeraDocumento.abrir(); }; $('#cCamBtn').onclick = alternarCamera; $('#cToque').onclick = tocouNaTela;
+window.VeraChamada = { estado: 'parada', ligada: () => ativa, nivelBoca: () => M.nivel, fonte: '', ultimaFala: '', ligar, desligar, falar: falarFora, pausarCamera, pausarEscuta, retomar, camera: () => camOn };
 });
 })();

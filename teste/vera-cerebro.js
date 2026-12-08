@@ -21,8 +21,8 @@
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
-  // 1) padrão: cérebro ligado na Vera Pessoal
-  if (configurado && PESSOAL && !(lsGet(LS_CEREBRO) || '').trim()) lsSet(LS_CEREBRO, CEREBRO_URL.replace(/\/+$/, ''));
+  // 1) padrão: cérebro ligado na Vera Pessoal e na Apresentação (o código do dono só vai na Pessoal)
+  if (configurado && !(lsGet(LS_CEREBRO) || '').trim()) lsSet(LS_CEREBRO, CEREBRO_URL.replace(/\/+$/, ''));
 
   function urlDoCerebro() {
     var u = (lsGet(LS_CEREBRO) || '').trim().replace(/\/+$/, '');
