@@ -152,6 +152,7 @@ function falarTexto(texto){
 // Ordem: principal, depois os fallbacks (modelos antigos que dão 404 ficam de fora).
 const MODELOS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview'];
 function temChave(){ return !!(store.get(LS.key) || '').trim(); }
+function usaIA(){ return temChave() || /^https:\/\//.test((store.get(LS.cerebro) || '').trim()); } // chave do aparelho OU servidor vera-cerebro
 function papoLivreLigado(){ return PESSOAL && store.get(LS.papo) !== '0'; }
 const TOM_TXT = {
   1: 'Tom de venda MODERADO: suave e consultivo, sem pressa. Perguntas abertas. Não peça para fechar.',
@@ -409,7 +410,7 @@ async function responder(texto, midia){
   bolha('eu', texto || (midia ? (midia.tipo === 'video' ? '🎬 Vídeo enviado' : '📷 Foto enviada') : ''), midia ? { midia: midia.preview } : null);
   S.hist.push({ role: 'user', text: texto || (midia ? '[enviou ' + (midia.tipo === 'video' ? 'um vídeo' : 'uma foto') + ']' : '') });
   let resp = null, fonte = '', ag = null;
-  if (temChave()){
+  if (usaIA()){
     const pens = sistema('Vera está pensando…');
     try {
       const r = await chamarGemini(texto, midia);
@@ -417,7 +418,7 @@ async function responder(texto, midia){
       fonte = 'IA Gemini · ' + r.modelo;
       ag = r.agendamento;
     } catch(e){
-      sistema(e.message === 'chave' ? 'A chave da IA não foi aceita. Respondi com o modo simples.' : 'A IA não respondeu agora (' + e.message + '). Respondi com o modo simples.');
+      sistema(e.message === 'chave' && temChave() ? 'A chave da IA não foi aceita. Respondi com o modo simples.' : 'A IA não respondeu agora (' + e.message + '). Respondi com o modo simples.');
     }
     pens.remove();
   }
@@ -486,13 +487,13 @@ function configurarMic(){
 function configurarAnexo(){
   const inp = $('#arquivo');
   $('#anexo').onclick = () => {
-    if (!temChave()){ toast('Para enviar foto ou vídeo, precisa ativar a inteligência (⚙️).'); return; }
+    if (!usaIA()){ toast('Para enviar foto ou vídeo, precisa ativar a inteligência (⚙️).'); return; }
     inp.click();
   };
   inp.onchange = async () => {
     const f = inp.files && inp.files[0]; inp.value = '';
     if (!f) return;
-    if (!temChave()){ toast('Para enviar foto ou vídeo, precisa ativar a inteligência (⚙️).'); return; }
+    if (!usaIA()){ toast('Para enviar foto ou vídeo, precisa ativar a inteligência (⚙️).'); return; }
     const tipo = f.type.startsWith('video/') ? 'video' : (f.type.startsWith('image/') ? 'imagem' : null);
     if (!tipo){ toast('Envie uma foto ou um vídeo curto.'); return; }
     if (f.size > 20 * 1024 * 1024){ toast('Arquivo grande demais. Use até 20 MB.'); return; }
