@@ -150,7 +150,7 @@ function frase(f, meuGen){
       u.onstart = () => { iniciou = true; M.falando = true; M.prox = 0; };
       u.onboundary = () => { M.prox = 0; };
       const t0 = performance.now();
-      const semVozAgora = () => { if (feito || iniciou) return false; if (!M.falando){ M.falando = true; if (!window.__avisoSemVoz){ window.__avisoSemVoz = 1; aviso('Seu aparelho está sem voz em português. Instale uma em Configurações > Idioma > Saída de texto para fala.'); } setTimeout(fim, est); } return true; };
+      const semVozAgora = () => { if (feito || iniciou) return false; if (!M.falando){ M.falando = true; try { if (window.VeraVoz && VeraVoz.falhou) VeraVoz.falhou(f, { voz: VT.escolherVoz(), rate: rate }); } catch(e){} if (!window.__avisoSemVoz){ window.__avisoSemVoz = 1; aviso('Seu aparelho está sem voz em português. Instale uma em Configurações > Idioma > Saída de texto para fala.'); } setTimeout(fim, est); } return true; };
       u.onerror = () => { if (!semVozAgora()) fim(); };
       u.onend = () => { if (performance.now() - t0 < 250 && !iniciou){ semVozAgora(); } else fim(); };
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); speechSynthesis.speak(u);

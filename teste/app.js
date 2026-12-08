@@ -121,15 +121,17 @@ function ritmoVoz(){
   if (PESSOAL) return horaRecife().h < 9 ? 0.95 : 1.0;
   return [0.92, 0.95, 1.0, 1.05, 1.1][Math.max(0, Math.min(4, S.tom - 1))];
 }
-function falarClip(nome){
+function falarClip(nome, texto){
+  if (somDesligado()) return Promise.resolve(false);
+  pararVoz();
+  if (window.VeraVoz && VeraVoz.clipe){
+    $('.top').classList.add('falando');
+    return VeraVoz.clipe(BASE + 'audio/' + nome + '.mp3', texto).then(ok => { $('.top').classList.remove('falando'); if (!ok && texto) return falarTexto(texto); });
+  }
   return new Promise(res => {
-    if (somDesligado()) return res();
-    pararVoz();
-    const a = new Audio(BASE + 'audio/' + nome + '.mp3');
-    audioAtual = a;
-    a.onplay = () => $('.top').classList.add('falando');
-    a.onended = a.onerror = () => { $('.top').classList.remove('falando'); if (audioAtual === a) audioAtual = null; res(); };
-    a.play().catch(() => { $('.top').classList.remove('falando'); res(); });
+    const el = new Audio(BASE + 'audio/' + nome + '.mp3'); audioAtual = el;
+    el.onended = el.onerror = () => { $('.top').classList.remove('falando'); res(false); };
+    el.play().catch(() => res(false));
   });
 }
 function falarTexto(texto){
@@ -437,7 +439,7 @@ async function responder(texto, midia){
   }
   S.ocupado = false;
   if (!resp || !resp.texto){ resp = { texto: 'Desculpa, não consegui responder agora. Pode repetir?', clip: null }; bolha('vera', resp.texto); }
-  if (resp.clip){ await falarClip(resp.clip); if (resp.clipDepois) await falarTexto(resp.clipDepois); }
+  if (resp.clip){ await falarClip(resp.clip, resp.texto); if (resp.clipDepois) await falarTexto(resp.clipDepois); }
   else await falarTexto(resp.texto);
   } catch (e) { S.ocupado = false; sistema('Não consegui responder agora. Tente de novo.'); }
 }
@@ -453,7 +455,7 @@ async function iniciar(){
   const g = saudacaoLocal();
   bolha('vera', g.texto, { fonte: 'voz original da Vera (Francisca)' });
   S.hist.push({ role: 'vera', text: g.texto }); salvarHist();
-  await falarClip(g.clip);
+  await falarClip(g.clip, g.texto);
 }
 
 /* ---------------- microfone ---------------- */

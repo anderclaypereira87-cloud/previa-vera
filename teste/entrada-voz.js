@@ -183,34 +183,107 @@
     return ctrl;
   }
 
-  /* ---------- voz do aparelho: destravar no primeiro toque (iPhone/Safari) e avisar se não tocar ---------- */
-  var SS = window.speechSynthesis, destravada = false;
-  function destravar() {
-    if (destravada || !SS) return; destravada = true;
-    try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'pt-BR'; SS.speak(u); diag('voz destravada (1º toque)'); } catch (e) {}
+  /* ---------- voz: destravar no toque (iPhone/Safari), tocar clipes e falas, botão "Tocar resposta" se falhar ---------- */
+  var SS = window.speechSynthesis;
+  var SILENCIO = 'data:audio/wav;base64,UklGRkwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSgAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+  var ssDestravada = false, audioEl = null, actx = null, ultimo = null, btnTocar = null, avisouSilencioso = false;
+
+  function elementoAudio() { // UM elemento reutilizável, "destravado" dentro do toque
+    if (audioEl) return audioEl;
+    audioEl = new Audio(); audioEl.preload = 'auto'; audioEl.style.display = 'none'; document.body.appendChild(audioEl); audioEl.setAttribute('playsinline', ''); audioEl.playsInline = true;
+    return audioEl;
+  }
+  function contexto() {
+    if (!actx) { try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); } catch (e) { actx = null; } }
+    return actx;
+  }
+  function destravar() { // chamado DENTRO de um gesto do usuário (toque)
+    try { var a = elementoAudio(); if (a.paused) { a.src = SILENCIO; var p = a.play(); if (p && p.then) p.then(function () { a.pause(); }).catch(function () {}); } } catch (e) {}
+    try { var c = contexto(); if (c && c.state === 'suspended' && c.resume) c.resume(); } catch (e) {}
+    try { if (SS && !ssDestravada && !(SS.speaking || SS.pending)) { ssDestravada = true; var u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'pt-BR'; SS.speak(u); } } catch (e) {}
   }
   ['touchend', 'pointerdown', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, destravar, { capture: true, passive: true }); });
+
+  function vozBR() {
+    if (!SS) return null; var vs = SS.getVoices() || []; var pt = vs.filter(function (v) { return /^pt[-_]BR/i.test(v.lang); });
+    var pref = [/luciana/i, /google\s*portugu[eê]s\s*\(do\s*brasil\)/i, /francisca/i];
+    for (var i = 0; i < pref.length; i++) for (var k = 0; k < pt.length; k++) if (pref[i].test(pt[k].name)) return pt[k];
+    return pt[0] || vs.filter(function (v) { return /^pt/i.test(v.lang); })[0] || null;
+  }
+  if (SS) { try { SS.addEventListener('voiceschanged', function () { diag('vozes carregadas: ' + SS.getVoices().length); }); } catch (e) {} }
+
+  /* botão grande "Tocar resposta" */
+  function botao() {
+    if (btnTocar) return btnTocar;
+    btnTocar = document.createElement('button'); btnTocar.id = 'vTocar'; btnTocar.type = 'button'; btnTocar.hidden = true;
+    btnTocar.innerHTML = '🔊 Tocar resposta';
+    btnTocar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(170px + env(safe-area-inset-bottom));z-index:95;min-width:250px;height:64px;border:0;border-radius:34px;background:#e6c27a;color:#1b1408;font-size:24px;font-weight:700;box-shadow:0 8px 26px rgba(0,0,0,.5)';
+    btnTocar.onclick = function () { // toque = gesto: destrava e toca
+      destravar(); btnTocar.hidden = true; var u = ultimo; if (!u) return;
+      if (u.tipo === 'clip') tocarClip(u.url, true, u.texto).then(function (ok) { if (!ok && u.texto) falarTexto(u.texto, {}, true); }); else falarTexto(u.texto, u.o, true);
+    };
+    document.body.appendChild(btnTocar); return btnTocar;
+  }
+  function mostrarBotao(motivo) {
+    diag('áudio não tocou (' + motivo + '): mostrando botão');
+    botao().hidden = false;
+    if (!avisouSilencioso) {
+      avisouSilencioso = true;
+      var av = document.createElement('div'); av.id = 'vAvisoSom'; av.textContent = 'Se não ouvir: confira o volume de mídia e se o aparelho não está no silencioso (no iPhone, a chave lateral). Depois toque em 🔊 Tocar resposta.';
+      av.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(240px + env(safe-area-inset-bottom));z-index:95;width:min(88vw,380px);padding:8px 12px;border-radius:12px;background:rgba(10,12,20,.92);color:#ffe3ac;font-size:14px;text-align:center;border:1px solid rgba(230,194,122,.5)';
+      document.body.appendChild(av); btnTocar._aviso = av;
+    }
+    if (btnTocar._aviso) btnTocar._aviso.hidden = false;
+  }
+  function esconderBotao() { if (btnTocar) { btnTocar.hidden = true; if (btnTocar._aviso) btnTocar._aviso.hidden = true; } }
+
+  /* fala pelo speechSynthesis */
+  function falarTexto(texto, o, manual) {
+    o = o || {};
+    return new Promise(function (res) {
+      if (!SS || !texto) { res(false); return; }
+      if (o.mudo) { res(false); return; }
+      ultimo = { tipo: 'fala', texto: texto, o: o };
+      var feito = false, iniciou = false;
+      var fim = function (ok) { if (feito) return; feito = true; clearTimeout(wd1); clearTimeout(wd2); if (!ok && !manual) mostrarBotao('fala'); res(ok); };
+      var wd1 = setTimeout(function () { if (!iniciou && SS.speaking) iniciou = true; if (!iniciou) fim(false); }, 2500);
+      var wd2 = setTimeout(function () { fim(iniciou); }, Math.min(90000, String(texto).length * 140 + 6000));
+      try {
+        SS.cancel(); try { SS.resume(); } catch (e) {}
+        var u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; var v = o.voz || vozBR(); if (v) u.voice = v; u.rate = o.rate || 1; u.pitch = o.pitch || 1.05;
+        u.onstart = function () { iniciou = true; esconderBotao(); if (o.aoComecar) o.aoComecar(); };
+        u.onend = function () { fim(iniciou); };
+        u.onerror = function (e) { diag('erro de voz: ' + ((e && e.error) || '?')); fim(false); };
+        SS.speak(u);
+        setTimeout(function () { try { if (SS.paused) SS.resume(); } catch (e) {} }, 120); // iOS às vezes fica pausado
+      } catch (e) { fim(false); }
+    });
+  }
+
+  /* clipe mp3 (voz original da Vera) no elemento reutilizável */
+  function tocarClip(url, manual, texto) {
+    return new Promise(function (res) {
+      ultimo = { tipo: 'clip', url: url, texto: texto || (ultimo && ultimo.tipo === 'clip' && ultimo.url === url ? ultimo.texto : '') };
+      var a = elementoAudio(), feito = false;
+      var fim = function (ok) { if (feito) return; feito = true; clearTimeout(wd); a.onended = a.onerror = a.onplaying = null; if (!ok && !manual) mostrarBotao('clipe'); res(ok); };
+      var wd = setTimeout(function () { if (a.paused) fim(false); }, 3500);
+      try {
+        a.onplaying = function () { esconderBotao(); };
+        a.onended = function () { fim(true); };
+        a.onerror = function () { fim(false); };
+        a.src = url; a.currentTime = 0;
+        var p = a.play(); if (p && p.catch) p.catch(function () { fim(false); });
+      } catch (e) { fim(false); }
+    });
+  }
+
   var vozApi = {
     destravar: destravar,
-    falar: function (texto, o) {
-      o = o || {};
-      return new Promise(function (res) {
-        if (!SS || !texto) { res(false); return; }
-        if (o.mudo) { diag('som desligado: só texto'); res(false); return; }
-        var feito = false, iniciou = false;
-        var fim = function (ok) { if (feito) return; feito = true; clearTimeout(wd1); clearTimeout(wd2); res(ok); };
-        var wd1 = setTimeout(function () { if (!iniciou) { diag('a voz não começou'); fim(false); } }, 2200);
-        var wd2 = setTimeout(function () { fim(iniciou); }, Math.min(90000, String(texto).length * 140 + 6000));
-        try {
-          var u = new SpeechSynthesisUtterance(texto); u.lang = 'pt-BR'; if (o.voz) u.voice = o.voz; u.rate = o.rate || 1; u.pitch = o.pitch || 1.05;
-          u.onstart = function () { iniciou = true; if (o.aoComecar) o.aoComecar(); };
-          u.onend = function () { fim(iniciou); };
-          u.onerror = function (e) { diag('erro de voz: ' + ((e && e.error) || '?')); fim(false); };
-          if (SS.speaking || SS.pending) SS.cancel();
-          SS.speak(u);
-        } catch (e) { fim(false); }
-      });
-    }
+    falar: function (texto, o) { return falarTexto(texto, o, false); },
+    clipe: function (url, texto) { return tocarClip(url, false, texto); },
+    falhou: function (texto, o) { ultimo = { tipo: 'fala', texto: texto, o: o || {} }; mostrarBotao('chamada'); },
+    elemento: elementoAudio,
+    contexto: contexto
   };
   window.VeraVoz = vozApi;
   window.VeraOuvir = { iniciar: iniciar, diag: diag, ativo: function () { return !!atual; }, cancelar: function () { if (atual) atual.cancelar(); }, temReconhecimento: !!SR };

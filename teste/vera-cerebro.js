@@ -13,7 +13,6 @@
   'use strict';
   var CEREBRO_URL = 'https://vera-cerebro.aps-audio.workers.dev'; // <- trocado pela URL real no publicar-tudo.sh
   var LS_CEREBRO = 'vera_teste_cerebro_url';
-  var LS_TOKEN = 'vera_dono_token';
   var PESSOAL = document.body && document.body.dataset.mode === 'pessoal';
   var configurado = /^https?:\/\//.test(CEREBRO_URL) && CEREBRO_URL.indexOf('SEU-SUBDOMINIO') === -1;
 
@@ -29,47 +28,8 @@
     return /^https?:\/\//.test(u) ? u : (configurado ? CEREBRO_URL.replace(/\/+$/, '') : '');
   }
 
-  // 2) código do dono (só na Pessoal), pedido uma vez
-  var perguntou = false;
-  function token() {
-    var t = (lsGet(LS_TOKEN) || '').trim();
-    if (!t && PESSOAL && !perguntou) {
-      perguntou = true;
-      t = (window.prompt('Código do dono da Vera Pessoal. Cole aqui uma vez; fica guardado só neste aparelho:') || '').trim();
-      if (t) lsSet(LS_TOKEN, t);
-    }
-    return t;
-  }
-  window.veraEsquecerCodigoDono = function () { lsDel(LS_TOKEN); perguntou = false; };
-
-  // 3) acrescenta o código do dono nas chamadas ao cérebro
-  var fetchOriginal = window.fetch;
-  window.fetch = async function (entrada, init) {
-    var url = typeof entrada === 'string' ? entrada : (entrada && entrada.url) || '';
-    var base = urlDoCerebro();
-    var ehCerebro = !!base && url.indexOf(base + '/') === 0;
-    var ehDocumento = ehCerebro && /\/ler-documento(\?|$)/.test(url); // 📄 não pede código do dono
-    if (ehCerebro && PESSOAL && !ehDocumento) {
-      var t = token();
-      if (t) {
-        init = Object.assign({}, init || {});
-        var h = new Headers(init.headers || (entrada && entrada.headers) || {});
-        h.set('Authorization', 'Bearer ' + t);
-        init.headers = h;
-      }
-    }
-    var r = await fetchOriginal.call(this, entrada, init);
-    if (ehCerebro && PESSOAL && !ehDocumento && r.ok) {
-      try {
-        var j = await r.clone().json();
-        if (j && j.modo_efetivo && j.modo_efetivo !== 'pessoal' && j.aviso_modo) {
-          // código errado/ausente: o cérebro respondeu como apresentação. Esquece o código para perguntar de novo na próxima.
-          lsDel(LS_TOKEN); perguntou = false;
-        }
-      } catch (e) {}
-    }
-    return r;
-  };
+  // 2) SEM código do dono: o dono aprovou (08/12/2026) tirar o código da conversa. O servidor aceita a versão pessoal vinda do site previa-vera
+  //    (checagem de origem) e aplica limites por IP e um teto por dia. O PIN da página continua.
 
   window.VeraCerebro = { url: urlDoCerebro, configurado: configurado, pessoal: PESSOAL };
 })();
