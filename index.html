@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#0a1733">
+<link rel="icon" href="assets/mark-small.png">
+<title>Vera · Secretária virtual APS — prévia</title>
+<style>
+:root{--navy:#0a1733;--navy2:#0d1e42;--deep:#060b18;--gold:#d9b46a;--gold2:#f3dca6;--ivory:#f6efe3;--text:#eef1f7;--muted:#a9b3c7;--line:rgba(217,180,106,.24);--r:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:radial-gradient(120% 60% at 50% 0%,#14264f 0%,var(--deep) 60%);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
+.demo{background:#3a2a00;color:#ffe3ac;text-align:center;font-size:12.5px;padding:6px 10px;border-bottom:1px solid var(--line);letter-spacing:.02em}
+header{display:flex;align-items:center;gap:10px;padding:12px 18px;max-width:1100px;margin:0 auto}
+header img{width:40px;height:auto}
+header .t{letter-spacing:.16em;text-transform:uppercase;font-size:12px;color:var(--muted)}
+header .t b{color:var(--gold);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:0 14px 40px;display:grid;gap:18px}
+@media(min-width:900px){main{grid-template-columns:minmax(380px,460px) 1fr;align-items:start;padding-top:10px}.side{position:sticky;top:16px}}
+.stage{position:relative;max-height:66vh;margin-inline:auto;border-radius:var(--r);overflow:hidden;background:#000;aspect-ratio:3/4;box-shadow:0 24px 60px rgba(0,0,0,.45);border:1px solid var(--line)}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;transition:opacity .35s}
+#talk{opacity:0}
+.stage.speaking #talk{opacity:1}
+.live{position:absolute;top:12px;left:12px;display:flex;gap:6px;align-items:center;background:rgba(3,5,9,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:5px 10px;border-radius:999px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.live i{width:8px;height:8px;border-radius:50%;background:#c9a24f;box-shadow:0 0 0 0 rgba(217,180,106,.7)}
+.stage.speaking .live i{background:#e5484d;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 10px rgba(229,72,77,0)}}
+.lower{position:absolute;left:0;right:0;bottom:0;padding:40px 14px 12px;background:linear-gradient(transparent,rgba(6,11,24,.92))}
+.tag{display:inline-flex;align-items:stretch;border-radius:6px;overflow:hidden;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tag b{background:linear-gradient(135deg,var(--gold),#b8893c);color:#1a1205;padding:5px 10px;letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+.tag span{background:rgba(10,23,51,.92);padding:5px 10px;color:var(--ivory)}
+.seg{margin-top:6px;font-size:12px;color:var(--gold2);letter-spacing:.1em;text-transform:uppercase;min-height:18px}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,11,24,.35);border:0;color:#fff;cursor:pointer;font:inherit}
+.start span{display:flex;gap:10px;align-items:center;background:linear-gradient(135deg,var(--gold),#b8893c);color:#1a1205;font-weight:700;padding:14px 22px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:16px}
+.start[hidden]{display:none}
+.subs{margin-top:10px;min-height:76px;background:rgba(10,23,51,.75);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:17px;line-height:1.45;color:#fff;text-align:center;display:grid;place-items:center}
+.subs small{color:var(--muted);font-size:13px}
+.ctrl{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;border:1px solid var(--line);background:rgba(13,30,66,.8);color:var(--text);padding:11px 10px;border-radius:12px;font:inherit;font-size:14px;cursor:pointer}
+.btn.pri{background:linear-gradient(135deg,var(--gold),#b8893c);color:#1a1205;border:0;font-weight:700}
+.card{background:rgba(13,30,66,.55);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:0 0 10px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:rgba(6,11,24,.6);color:var(--text);border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
+.chip.on{background:var(--gold);color:#1a1205;border-color:var(--gold);font-weight:600}
+.chip.done:not(.on){border-color:rgba(217,180,106,.6);color:var(--gold2)}
+p.note{color:var(--muted);font-size:13.5px;margin:8px 0 0}
+.auth{display:grid;gap:10px}
+.hold{position:relative;overflow:hidden;width:100%;border:0;border-radius:14px;padding:16px;font:inherit;font-weight:700;font-size:16px;color:#1a1205;background:var(--ivory);cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.hold .fill{position:absolute;inset:0;width:0;background:linear-gradient(90deg,var(--gold),#b8893c);transition:none}
+.hold .lbl{position:relative}
+.hold small{display:block;font-weight:500;font-size:12px;opacity:.75}
+details{margin-top:4px}summary{cursor:pointer;color:var(--gold2);font-size:14px}
+.script p{font-size:14px;color:#d8deea;margin:8px 0}.script b{color:var(--gold2)}
+.modal{position:fixed;inset:0;background:rgba(3,5,9,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:flex-end;justify-content:center;z-index:50;padding:10px}
+.modal.open{display:flex}
+@media(min-width:700px){.modal{align-items:center}}
+.sheet{width:min(460px,100%);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#0f2147,#0a1733);border:1px solid var(--line);border-radius:22px;padding:18px 18px 20px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.badge{display:inline-block;background:#3a2a00;color:#ffe3ac;border:1px solid rgba(255,227,172,.35);font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:4px 9px;border-radius:999px}
+.sheet h3{margin:10px 0 6px;font-size:20px;color:var(--ivory)}
+.perm{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid rgba(217,180,106,.14)}
+.perm input{width:22px;height:22px;accent-color:#d9b46a;flex:none;margin-top:2px}
+.perm b{display:block;font-size:15px}.perm span{font-size:13px;color:var(--muted)}
+.ok{text-align:center;padding:10px 0}
+.ok .ic{width:64px;height:64px;border-radius:50%;margin:6px auto 10px;display:grid;place-items:center;background:rgba(217,180,106,.15);border:1px solid var(--gold);font-size:30px;color:var(--gold)}
+footer{max-width:1100px;margin:0 auto;padding:0 18px 30px;color:var(--muted);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="demo">Prévia interna · demonstração · não publicada</div>
+<header><img src="assets/mark-small.png" alt=""><div class="t"><b>APS</b> Development</div></header>
+<main>
+<section class="side">
+  <div class="stage" id="stage">
+    <video id="idle" src="clips/idle.mp4" poster="assets/poster.jpg" muted loop playsinline autoplay preload="auto"></video>
+    <video id="talk" playsinline preload="auto"></video>
+    <div class="live"><i></i><span id="liveTxt">APS · ao vivo</span></div>
+    <div class="lower"><div class="tag"><b>Vera</b><span>Secretária virtual APS</span></div><div class="seg" id="segName"></div></div>
+    <button class="start" id="start" aria-label="Assistir apresentação"><span>▶ Assistir apresentação</span></button>
+  </div>
+  <div class="subs" id="subs" aria-live="polite"><small>Toque em “Assistir apresentação” ou escolha um assunto.</small></div>
+  <div class="ctrl">
+    <button class="btn" id="prev">◀ Anterior</button>
+    <button class="btn pri" id="play">▶ Assistir</button>
+    <button class="btn" id="next">Próximo ▶</button>
+  </div>
+</section>
+<section style="display:grid;gap:16px">
+  <div class="card">
+    <h2>Sobre o que quer saber?</h2>
+    <div class="chips" id="chips"></div>
+    <p class="note">Cada assunto é uma fala curta da Vera, com legenda.</p>
+  </div>
+  <div class="card auth">
+    <h2>Autorizar acesso</h2>
+    <p class="note" style="margin:0">Quando a Vera precisar ver uma conta do cliente (agenda, contatos, atendimento), ela pede permissão. A autorização é sempre <b style="color:var(--gold2)">por toque</b>, nunca por voz.</p>
+    <button class="hold" id="openAuth"><span class="lbl">🔒 Autorizar acesso</span></button>
+    <p class="note">Demonstração: nenhuma conta real é acessada e nenhum dado sai deste aparelho.</p>
+  </div>
+  <div class="card">
+    <h2>Roteiro da apresentação</h2>
+    <details><summary>Ver o texto completo</summary><div class="script" id="script"></div></details>
+  </div>
+</section>
+</main>
+<footer>APS Development · prévia de demonstração · valores em aprovação, apresentados na reunião comercial.</footer>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+const SEGS=[{"id":"abertura","label":"Início","text":"Olá, seja muito bem-vindo! Eu sou a Vera, a secretária virtual da APS Development. Nos próximos minutos, eu apresento as soluções que unem atendimento, vendas e gestão com inteligência artificial. Escolha um assunto abaixo, ou siga comigo.","cues":[{"s":0.4,"e":2.16,"t":"Olá, seja muito bem-vindo!"},{"s":2.11,"e":5.97,"t":"Eu sou a Vera, a secretária virtual da APS Development."},{"s":5.97,"e":9.97,"t":"Nos próximos minutos, eu apresento as soluções que unem atendimento,"},{"s":9.97,"e":12.56,"t":"vendas e gestão com inteligência artificial."},{"s":12.56,"e":15.82,"t":"Escolha um assunto abaixo, ou siga comigo."}]},{"id":"sarah-whatsapp","label":"Sarah WhatsApp","text":"Começando pelo atendimento. A Sarah WhatsApp responde por texto e por áudio, a qualquer hora, com as informações autorizadas pela empresa. Ela cadastra o cliente, registra o histórico e passa a conversa para uma pessoa da equipe sempre que for preciso.","cues":[{"s":0.4,"e":2.07,"t":"Começando pelo atendimento."},{"s":2.02,"e":5.76,"t":"A Sarah WhatsApp responde por texto e por áudio, a qualquer hora,"},{"s":5.76,"e":8.29,"t":"com as informações autorizadas pela empresa."},{"s":8.29,"e":9.68,"t":"Ela cadastra o cliente,"},{"s":9.68,"e":15.07,"t":"registra o histórico e passa a conversa para uma pessoa da equipe sempre que for preciso."}]},{"id":"sarah-voz","label":"Sarah Voz","text":"Agora, o telefone. A Sarah Voz atende e liga em português natural. Ela confirma horários, pede reagendamentos e transfere para a equipe. Campanhas de retorno só acontecem com a autorização do responsável.","cues":[{"s":0.4,"e":1.84,"t":"Agora, o telefone."},{"s":1.79,"e":4.63,"t":"A Sarah Voz atende e liga em português natural."},{"s":4.63,"e":8.62,"t":"Ela confirma horários, pede reagendamentos e transfere para a equipe."},{"s":8.62,"e":13.17,"t":"Campanhas de retorno só acontecem com a autorização do responsável."}]},{"id":"crm","label":"CRM e retorno","text":"No CRM, a missão é trazer de volta quem não aparece há meses. A empresa revisa a lista e aprova antes de qualquer contato. Quem pediu para não receber mensagens fica bloqueado. Nada é disparado automaticamente.","cues":[{"s":0.4,"e":4.44,"t":"No CRM, a missão é trazer de volta quem não aparece há meses."},{"s":4.39,"e":7.99,"t":"A empresa revisa a lista e aprova antes de qualquer contato."},{"s":7.99,"e":11.13,"t":"Quem pediu para não receber mensagens fica bloqueado."},{"s":11.13,"e":14,"t":"Nada é disparado automaticamente."}]},{"id":"gestao","label":"Gestão e financeiro","text":"Na gestão, o APS Business reúne vendas, metas, equipe e indicadores num só painel. O módulo financeiro organiza fluxo de caixa, contas a pagar e a receber, e relatórios por período. E o módulo de recursos humanos e documentos está em desenvolvimento.","cues":[{"s":0.4,"e":3.52,"t":"Na gestão, o APS Business reúne vendas, metas,"},{"s":3.52,"e":5.9,"t":"equipe e indicadores num só painel."},{"s":5.85,"e":8.48,"t":"O módulo financeiro organiza fluxo de caixa,"},{"s":8.48,"e":11.65,"t":"contas a pagar e a receber, e relatórios por período."},{"s":11.65,"e":16.14,"t":"E o módulo de recursos humanos e documentos está em desenvolvimento."}]},{"id":"loja-cursos","label":"Loja e cursos","text":"Para quem vende, tem loja virtual com catálogo e carrinho, e PDV com leitor de código de barras, no balcão e no celular. Para quem ensina, tem página de cursos, inscrições, lista de espera e área do aluno, com a Sarah tirando dúvidas.","cues":[{"s":0.4,"e":3.84,"t":"Para quem vende, tem loja virtual com catálogo e carrinho,"},{"s":3.84,"e":7.46,"t":"e PDV com leitor de código de barras, no balcão e no celular."},{"s":7.42,"e":10.61,"t":"Para quem ensina, tem página de cursos, inscrições,"},{"s":10.61,"e":14.43,"t":"lista de espera e área do aluno, com a Sarah tirando dúvidas."}]},{"id":"central","label":"APS Central","text":"Tudo isso se conecta na APS Central, o painel do proprietário. Lá ficam os serviços, a atividade das inteligências artificiais, agendas, leads, alertas e aprovações. Cada empresa vê só os próprios dados, com login seguro e perfis de acesso.","cues":[{"s":0.4,"e":4.24,"t":"Tudo isso se conecta na APS Central, o painel do proprietário."},{"s":4.19,"e":8.21,"t":"Lá ficam os serviços, a atividade das inteligências artificiais,"},{"s":8.21,"e":10.53,"t":"agendas, leads, alertas e aprovações."},{"s":10.53,"e":13.01,"t":"Cada empresa vê só os próprios dados,"},{"s":13.01,"e":15.42,"t":"com login seguro e perfis de acesso."}]},{"id":"planos","label":"Planos","text":"São três pacotes: Essencial, Profissional e Completo, e cada um inclui o anterior. Também dá para montar um pacote personalizado, módulo a módulo. Os valores estão em fase de aprovação e são apresentados na reunião comercial.","cues":[{"s":0.4,"e":3.81,"t":"São três pacotes: Essencial, Profissional e Completo,"},{"s":3.81,"e":5.61,"t":"e cada um inclui o anterior."},{"s":5.56,"e":9.28,"t":"Também dá para montar um pacote personalizado, módulo a módulo."},{"s":9.28,"e":14.54,"t":"Os valores estão em fase de aprovação e são apresentados na reunião comercial."}]},{"id":"audio","label":"APS Audio","text":"E para quem trabalha com som, o APS Audio Engine é um estúdio de áudio e voz com inteligência artificial, contratado à parte.","cues":[{"s":0.4,"e":2.23,"t":"E para quem trabalha com som,"},{"s":2.23,"e":6.97,"t":"o APS Audio Engine é um estúdio de áudio e voz com inteligência artificial,"},{"s":6.97,"e":8.17,"t":"contratado à parte."}]},{"id":"encerramento","label":"Encerramento","text":"Esse foi o resumo da APS Development. Se quiser, toque em Autorizar acesso para ver como funciona a permissão, sempre pelo toque, nunca pela voz. Obrigada pela atenção, e até já!","cues":[{"s":0.4,"e":3.23,"t":"Esse foi o resumo da APS Development."},{"s":3.18,"e":3.81,"t":"Se quiser,"},{"s":3.81,"e":7.62,"t":"toque em Autorizar acesso para ver como funciona a permissão,"},{"s":7.62,"e":9.75,"t":"sempre pelo toque, nunca pela voz."},{"s":9.75,"e":12.64,"t":"Obrigada pela atenção, e até já!"}]}];
+const $=s=>document.querySelector(s);
+const stage=$('#stage'),idle=$('#idle'),talk=$('#talk'),subs=$('#subs'),chipsEl=$('#chips');
+let cur=-1,auto=false,started=false;
+SEGS.forEach((s,i)=>{const b=document.createElement('button');b.className='chip';b.textContent=s.label;b.onclick=()=>{auto=false;play(i)};chipsEl.appendChild(b);
+  const p=document.createElement('p');p.innerHTML='<b>'+s.label+'.</b> '+s.text;$('#script').appendChild(p);});
+const chips=[...chipsEl.children];
+function setSub(t){subs.innerHTML=t?'<span>'+t+'</span>':'<small>Escolha outro assunto ou toque em Próximo.</small>'}
+function play(i){
+  if(i<0||i>=SEGS.length)return;
+  started=true;$('#start').hidden=true;cur=i;
+  chips.forEach((c,k)=>c.classList.toggle('on',k===i));
+  $('#segName').textContent=SEGS[i].label;
+  talk.src='clips/'+SEGS[i].id+'.mp4';talk.currentTime=0;
+  const pr=talk.play();if(pr)pr.catch(()=>{$('#start').hidden=false});
+  $('#play').textContent='❚❚ Pausar';
+}
+talk.addEventListener('playing',()=>stage.classList.add('speaking'));
+talk.addEventListener('timeupdate',()=>{const s=SEGS[cur];if(!s)return;const t=talk.currentTime;const c=s.cues.find(c=>t>=c.s&&t<c.e+0.05);if(c)setSub(c.t)});
+talk.addEventListener('ended',()=>{stage.classList.remove('speaking');chips[cur].classList.add('done');$('#play').textContent='▶ Assistir';
+  if(auto&&cur<SEGS.length-1){setTimeout(()=>play(cur+1),600)}else{setSub('');auto=false}});
+$('#start').onclick=()=>{auto=true;play(cur<0?0:cur)};
+$('#play').onclick=()=>{if(cur>=0&&!talk.paused){talk.pause();stage.classList.remove('speaking');$('#play').textContent='▶ Continuar';auto=false;return}
+  if(cur>=0&&talk.currentTime>0&&!talk.ended){talk.play();$('#play').textContent='❚❚ Pausar';return}
+  auto=true;play(cur<0||cur>=SEGS.length-1?0:cur+1)};
+$('#next').onclick=()=>{auto=false;play(Math.min(SEGS.length-1,cur+1))};
+$('#prev').onclick=()=>{auto=false;play(Math.max(0,cur-1))};
+idle.play().catch(()=>{});
+
+/* ---------- Autorização por toque (DEMONSTRAÇÃO) ---------- */
+const modal=$('#modal'),sheet=$('#sheet');
+const PERMS=[['Agenda','Ver horários livres e marcados, para sugerir agendamentos.'],['Contatos','Ver nome e telefone dos clientes, para identificar quem está falando.'],['Histórico de atendimento','Ver conversas anteriores, para continuar de onde parou.']];
+function holdButton(btn,ms,done){let t0=0,raf=0;const fill=btn.querySelector('.fill');
+  const step=()=>{const p=Math.min(1,(performance.now()-t0)/ms);fill.style.width=(p*100)+'%';if(p>=1){stop(false);if(navigator.vibrate)navigator.vibrate(40);done()}else raf=requestAnimationFrame(step)};
+  const start=e=>{e.preventDefault();if(btn.disabled)return;t0=performance.now();raf=requestAnimationFrame(step)};
+  const stop=(reset=true)=>{cancelAnimationFrame(raf);if(reset)fill.style.width='0'};
+  btn.addEventListener('pointerdown',start);['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>stop()));
+  btn.addEventListener('contextmenu',e=>e.preventDefault());}
+function openAuth(){
+  sheet.innerHTML='<span class="badge">Demonstração</span><h3 id="mt">A Vera pede acesso à sua conta</h3>'+
+  '<p class="note" style="margin:0 0 6px">Escolha o que ela pode ver. Você pode desfazer quando quiser.</p>'+
+  PERMS.map((p,i)=>'<label class="perm"><input type="checkbox" checked data-i="'+i+'"><div><b>'+p[0]+'</b><span>'+p[1]+'</span></div></label>').join('')+
+  '<p class="note">Ela <b style="color:var(--gold2)">não</b> faz pagamentos, não envia mensagens e não altera nada sem uma nova autorização sua.</p>'+
+  '<button class="hold" id="holdOk" style="margin-top:12px"><span class="fill"></span><span class="lbl">Segure para autorizar<small>mantenha o dedo por 2 segundos</small></span></button>'+
+  '<button class="btn" id="cancel" style="width:100%;margin-top:10px">Agora não</button>';
+  modal.classList.add('open');
+  const ok=$('#holdOk');
+  const sync=()=>{ok.disabled=![...sheet.querySelectorAll('input')].some(x=>x.checked);ok.style.opacity=ok.disabled?.5:1};
+  sheet.querySelectorAll('input').forEach(x=>x.onchange=sync);
+  holdButton(ok,2000,()=>{const sel=[...sheet.querySelectorAll('input')].filter(x=>x.checked).map(x=>PERMS[x.dataset.i][0]);
+    sheet.innerHTML='<span class="badge">Demonstração</span><div class="ok"><div class="ic">✓</div><h3>Acesso autorizado</h3><p class="note">Permissões: '+sel.join(', ')+'.</p>'+
+    '<p class="note">Isto é só uma demonstração: nenhuma conta real foi acessada e nenhum dado foi enviado.</p></div>'+
+    '<button class="btn" id="revoke" style="width:100%;margin-top:6px">Desfazer autorização</button><button class="btn pri" id="close" style="width:100%;margin-top:10px">Fechar</button>';
+    $('#close').onclick=closeAuth;$('#revoke').onclick=()=>{sheet.innerHTML='<span class="badge">Demonstração</span><div class="ok"><div class="ic">↺</div><h3>Autorização desfeita</h3><p class="note">A Vera não tem mais acesso.</p></div><button class="btn pri" id="close" style="width:100%">Fechar</button>';$('#close').onclick=closeAuth};
+  });
+  $('#cancel').onclick=closeAuth;
+}
+function closeAuth(){modal.classList.remove('open')}
+modal.addEventListener('click',e=>{if(e.target===modal)closeAuth()});
+$('#openAuth').onclick=openAuth;
+</script>
+</body>
+</html>
