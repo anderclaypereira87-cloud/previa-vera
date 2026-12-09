@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a1733">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vera">
+<title>Vera · Gestora de Tráfego</title>
+<link rel="stylesheet" href="base.css">
+<style>
+.app{display:flex;flex-direction:column;height:100%;height:100dvh;max-width:820px;margin:0 auto}
+.top{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid rgba(255,255,255,.08)}
+.top img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--ouro)}
+.top .who{flex:1;min-width:0}.top .who b,.top .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .who span{font-size:12px;color:var(--mut)}
+@media (max-width:480px){.ib.grande .txt{display:none}}
+.ib{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:20px}
+.ib.grande{width:auto;padding:0 14px;border-radius:22px;font-size:15px;font-weight:700;background:linear-gradient(135deg,var(--ouro),var(--ouro2));color:#1a1205}
+.status{padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.06)}
+.chat{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
+.msg{max-width:88%;padding:9px 12px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+.msg.eu{align-self:flex-end;background:#25407a}.msg.vera{align-self:flex-start;background:rgba(255,255,255,.08)}
+.chat .painel{align-self:stretch}
+.composer{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08)}
+.composer textarea{flex:1;resize:none;border-radius:20px;border:1px solid #345;background:#0d1d40;color:#fff;padding:10px 14px;font:inherit;font-size:16px}
+.rnd{width:46px;height:46px;flex:none;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:20px}.rnd.send{background:var(--ouro);color:#1a1205}.rnd.ouvindo{background:#ff6b6b}
+.sug{display:flex;gap:6px;overflow-x:auto;padding:6px 10px}.sug button{flex:none;border:1px solid rgba(230,194,122,.5);background:none;color:#ffe3ac;border-radius:999px;padding:7px 12px;font-size:14px}
+/* chamada de vídeo */
+.vc{position:fixed;inset:0;z-index:100;background:#000;display:none}.vc.on{display:block}
+.vc canvas{position:absolute;inset:0;width:100%;height:100%}
+.vc .topo{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;text-shadow:0 1px 4px #000}
+.vc .estado{background:rgba(0,0,0,.5);padding:5px 10px;border-radius:999px;font-size:13px}
+.vc .leg{position:absolute;left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));text-align:center;font-size:17px;text-shadow:0 1px 6px #000;max-height:22vh;overflow:auto}
+.vc .leg .eu{color:#cfe0ff;font-size:14px}
+.vc .res{position:absolute;left:10px;right:10px;bottom:calc(112px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:8px;transform:translateY(20px);opacity:0;transition:.35s;pointer-events:none}
+.vc .res.on{transform:none;opacity:1;pointer-events:auto}
+.vc .res.on ~ .leg{bottom:auto;top:calc(52px + env(safe-area-inset-top))}
+.vc .ctl{position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:18px}
+.vc .ctl button{width:66px;height:66px;border-radius:50%;border:0;font-size:26px;background:rgba(255,255,255,.18);color:#fff;backdrop-filter:blur(6px)}
+.vc .ctl .desl{background:#e5484d}.vc .ctl .mic.ouvindo{background:#2fb36d}
+@media (orientation:landscape) and (min-width:700px){ .vc .res{left:auto;right:16px;top:70px;bottom:110px;width:min(44vw,460px);max-height:none} .vc .res.on ~ .leg{top:auto;bottom:calc(112px + env(safe-area-inset-bottom));right:48vw} }
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:150;display:none;align-items:flex-end;justify-content:center}.sheet.on{display:flex}
+.sheet .in{background:#0f2147;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));width:min(100%,640px);max-height:88vh;overflow:auto}
+.sheet input{width:100%;padding:10px;border-radius:10px;border:1px solid #456;background:#0a1733;color:#fff;font-size:16px}
+.sheet ol li{margin:6px 0}
+#vTocar{display:none}
+</style>
+</head>
+<body data-mode="gestora">
+<div class="app">
+  <div class="top">
+    <img src="img/vera-rosto.jpg" alt="Vera">
+    <div class="who"><b>Vera · Gestora</b><span>Tráfego pago e secretária</span></div>
+    <button class="ib" id="btnMeta" aria-label="Conexões" title="Conexões">🔗</button>
+    <button class="ib grande" id="btnChamada" aria-label="Chamada de vídeo">📹<span class="txt"> Chamada de vídeo</span></button>
+  </div>
+  <div class="status" id="status"><span class="chip-st">verificando conexões…</span></div>
+  <div class="chat" id="chat" aria-live="polite"></div>
+  <div class="sug" id="sug">
+    <button data-t="Como estão minhas campanhas da Meta nos últimos 7 dias?">📊 Meta: últimos 7 dias</button>
+    <button data-t="Quais campanhas gastaram mais este mês?">💸 Campanhas do mês</button>
+    <button data-t="Monte um plano de campanha para Toxina Botulínica na Clínica D'Moura, com público, criativos e orçamento de teste.">🧭 Plano de campanha</button>
+    <button data-t="O que está conectado com você agora?">🔗 O que está conectado?</button>
+  </div>
+  <div class="composer">
+    <button class="rnd" id="mic" aria-label="Falar">🎙️</button>
+    <textarea id="entrada" rows="1" placeholder="Pergunte à sua gestora…" aria-label="Mensagem"></textarea>
+    <button class="rnd send" id="enviar" aria-label="Enviar">➤</button>
+  </div>
+</div>
+
+<div class="vc" id="vc" aria-label="Chamada de vídeo com a Vera">
+  <canvas id="rosto"></canvas>
+  <div class="topo"><b>Vera · Gestora</b><span class="estado" id="vcEstado">conectando…</span></div>
+  <div class="res" id="vcRes"></div>
+  <div class="leg" id="vcLeg"><div class="eu" id="vcEu"></div><div id="vcVera"></div></div>
+  <div class="ctl">
+    <button id="vcRes2" aria-label="Mostrar ou esconder resultados">📊</button>
+    <button class="mic" id="vcMic" aria-label="Falar com a Vera">🎙️</button>
+    <button class="desl" id="vcDesl" aria-label="Desligar">📞</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheetMeta"><div class="in">
+  <h3 style="margin-top:0">🔗 Conexões da Vera</h3>
+  <div id="conexoes"></div>
+  <h4>Meta Ads (Facebook e Instagram) · somente leitura</h4>
+  <p class="mini">A Vera só LÊ as campanhas. Ela não muda nada, não gasta e não publica. Nunca mande senha ou código no chat.</p>
+  <button class="btn pri" id="btnFb" style="width:100%">Entrar com Facebook (conectar Meta)</button>
+  <p class="mini" id="fbInfo"></p>
+  <details style="margin-top:10px"><summary>Liberar este aparelho com o código do dono</summary>
+    <p class="mini">Só se a Meta já estiver conectada por token no servidor. O código fica só neste envio e não é guardado.</p>
+    <input type="password" id="codDono" autocomplete="off" placeholder="código do dono"><div style="height:8px"></div>
+    <button class="btn" id="btnLiberar">Liberar este aparelho</button>
+  </details>
+  <div style="height:10px"></div>
+  <button class="btn" id="btnDesconectar">Desconectar Meta</button>
+  <button class="btn" id="fecharMeta">Fechar</button>
+</div></div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="pin" id="pin"><div class="box">
+  <img src="img/vera-rosto.jpg" alt="Vera"><h2 id="pinTitulo">Crie seu PIN</h2><p id="pinTxt"></p>
+  <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="PIN" aria-label="PIN">
+  <div style="height:10px"></div>
+  <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="Repita o PIN" aria-label="Repita o PIN">
+  <p class="err" id="pinErr"></p><button class="btn pri" id="pinOk" style="width:100%">Entrar</button>
+</div></div>
+<script src="config.js"></script>
+<script src="voz.js"></script>
+<script src="comum.js"></script>
+<script src="avatar.js"></script>
+<script src="gestora.js"></script>
+</body>
+</html>

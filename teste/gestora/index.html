@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0a1733">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Vera">
+<title>Vera</title><link rel="stylesheet" href="base.css">
+<style>
+.w{max-width:620px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 18px 30px;text-align:center}
+.w img{width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid var(--ouro)}
+h1{margin:10px 0 2px;color:var(--ouro)}
+a.card{display:block;text-align:left;text-decoration:none;color:var(--txt);background:rgba(255,255,255,.07);border:1px solid rgba(230,194,122,.3);border-radius:18px;padding:16px;margin:12px 0}
+a.card b{font-size:19px}a.card span{display:block;color:var(--mut);font-size:14px}
+#instalar{display:none;margin-top:14px}
+</style></head>
+<body>
+<div class="w">
+  <img src="img/vera-rosto.jpg" alt="Vera"><h1>Vera</h1><p class="mini">Secretária e gestora de tráfego · Clínica D'Moura · Instituto DMAP · Updmap</p>
+  <a class="card" href="gestora"><b>📊 Gestora de Tráfego</b><span>Conversa e chamada de vídeo com a Vera. Leitura das campanhas da Meta (só leitura).</span></a>
+  <a class="card" href="recepcao"><b>🏥 Recepção (TV da clínica)</b><span>Fila, chamada do próximo, conversa de espera e ficha de anamnese. Use na TV com webcam, deitada.</span></a>
+  <a class="card" href="chamar"><b>📣 Chamar próximo</b><span>Para o celular da profissional: chama a próxima pessoa na TV.</span></a>
+  <button class="btn pri" id="instalar">📲 Instalar no aparelho</button>
+  <p class="mini" id="dica"></p>
+</div>
+<script src="config.js"></script>
+<script>
+var ev=null; window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;var b=document.getElementById('instalar');b.style.display='inline-block';b.onclick=function(){ev.prompt();};});
+var ios=/iphone|ipad|ipod/i.test(navigator.userAgent); if(ios&&!navigator.standalone) document.getElementById('dica').textContent='No iPhone: toque em Compartilhar (□↑) e depois em "Adicionar à Tela de Início".';
+</script>
+</body></html>

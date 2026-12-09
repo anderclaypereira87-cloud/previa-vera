@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a1733">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<title>Vera · Recepção Clínica D'Moura</title>
+<link rel="stylesheet" href="base.css">
+<style>
+body{font-size:22px;overflow:hidden}
+.tv{display:grid;grid-template-columns:46% 54%;height:100vh;height:100dvh}
+.esq{position:relative;background:#000}.esq canvas{position:absolute;inset:0;width:100%;height:100%}
+.esq .fala{position:absolute;left:0;right:0;bottom:0;padding:18px 22px;background:linear-gradient(transparent,rgba(0,0,0,.85));font-size:26px;text-shadow:0 2px 6px #000;min-height:20%}
+.esq .estado{position:absolute;top:14px;left:14px;background:rgba(0,0,0,.55);padding:6px 14px;border-radius:999px;font-size:18px}
+#cam{position:absolute;top:14px;right:14px;width:22%;border-radius:12px;border:2px solid var(--ouro);transform:scaleX(-1);display:none}
+.dir{display:flex;flex-direction:column;padding:22px 26px;gap:16px;overflow:auto}
+.dir h1{margin:0;font-size:34px;color:var(--ouro)}.dir h1 small{display:block;font-size:20px;color:var(--mut);font-weight:400}
+.chamando{background:linear-gradient(135deg,var(--ouro),var(--ouro2));color:#1a1205;border-radius:22px;padding:18px 24px;font-size:44px;font-weight:800;display:none;animation:pulsa 1.2s ease-in-out 4}
+.chamando small{display:block;font-size:22px;font-weight:600}
+@keyframes pulsa{50%{transform:scale(1.03)}}
+.fila{background:rgba(255,255,255,.06);border-radius:18px;padding:14px 18px}.fila h2{margin:0 0 8px;font-size:26px}
+.fila ol{margin:0;padding-left:30px;font-size:28px}.fila li{margin:4px 0}.fila li span{font-size:18px;color:var(--mut)}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:12px}.acoes .btn{font-size:24px;padding:20px 14px;border-radius:18px}
+.ov{position:fixed;inset:0;z-index:120;background:rgba(5,12,30,.97);display:none;align-items:center;justify-content:center;padding:26px}.ov.on{display:flex}
+.ov .in{width:min(1100px,96vw);max-height:94vh;overflow:auto}
+.ov h2{color:var(--ouro);font-size:34px;margin:0 0 10px}.ov p{font-size:24px}
+.ov input,.ov textarea{width:100%;font-size:28px;padding:14px;border-radius:14px;border:1px solid #456;background:#0d1d40;color:#fff;font-family:inherit}
+.ov .linha{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}.ov .linha .btn{font-size:24px;padding:16px 22px}
+.prog{font-size:18px;color:var(--mut)}
+body.doc #cam{position:fixed;z-index:130;top:auto;bottom:24px;right:24px;width:40%;display:block}
+.teste{position:fixed;bottom:6px;right:10px;font-size:14px;color:#ffe3ac;opacity:.8}
+@media (orientation:portrait){.tv{grid-template-columns:1fr;grid-template-rows:50% 50%}}
+</style>
+</head>
+<body data-mode="recepcao">
+<div class="tv">
+  <div class="esq"><canvas id="rosto"></canvas><video id="cam" playsinline muted autoplay></video><span class="estado" id="estado">pronta</span><div class="fala" id="fala">Olá! Seja bem-vinda à Clínica D'Moura.</div></div>
+  <div class="dir">
+    <h1>Clínica D'Moura <small>Recepção · fale com a Vera</small></h1>
+    <div class="chamando" id="chamando"></div>
+    <div class="fila"><h2>Aguardando atendimento</h2><ol id="lista"><li><span>ninguém na fila agora</span></li></ol><div class="mini" id="espera"></div></div>
+    <div class="acoes">
+      <button class="btn pri" id="bFila">➕ Entrar na fila</button>
+      <button class="btn pri" id="bFicha">📝 Ficha de anamnese</button>
+      <button class="btn" id="bFalar">🎙️ Falar com a Vera</button>
+      <button class="btn" id="bCam">📷 Ligar câmera</button>
+    </div>
+    <p class="mini">A Vera não dá diagnóstico nem promete resultados. Dúvidas de saúde: a profissional responde na consulta.</p>
+  </div>
+</div>
+
+<div class="ov" id="ovNome"><div class="in">
+  <h2>Qual é o seu primeiro nome?</h2><p>A Vera vai chamar você só pelo primeiro nome.</p>
+  <input id="nome" autocomplete="off" maxlength="20" placeholder="Primeiro nome">
+  <div class="linha"><button class="btn pri" id="nomeOk">Entrar na fila</button><button class="btn" id="nomeFalar">🎙️ Falar o nome</button><button class="btn" id="nomeSair">Cancelar</button></div>
+</div></div>
+
+<div class="ov" id="ovLgpd"><div class="in">
+  <h2>Antes de começar: seus dados (LGPD)</h2>
+  <p>A ficha de anamnese tem <b>informações de saúde</b>. Elas servem <b>só</b> para a sua avaliação na Clínica D'Moura.</p>
+  <p>• A foto do documento <b>não é guardada</b>: a Vera só lê o nome e a data de nascimento.<br>• A ficha fica <b>protegida e criptografada</b>, e só a equipe da clínica, com senha, pode ver.<br>• Você pode pedir para ver, corrigir ou apagar seus dados quando quiser.<br>• Ela é apagada automaticamente em até 90 dias nesta fase de teste.</p>
+  <p>Você concorda?</p>
+  <div class="linha"><button class="btn pri" id="lgpdSim">Sim, eu concordo</button><button class="btn" id="lgpdNao">Não concordo</button></div>
+</div></div>
+
+<div class="ov" id="ovFicha"><div class="in">
+  <div class="prog" id="fProg"></div>
+  <h2 id="fPerg"></h2>
+  <p id="fExpl"></p>
+  <div id="fCampo"></div>
+  <div class="linha" id="fBot"></div>
+</div></div>
+
+<div class="ov" id="ovPin"><div class="in" style="max-width:520px;text-align:center">
+  <h2 id="pTit">PIN da clínica</h2><p id="pTxt">Digite o PIN da clínica para ligar a recepção.</p>
+  <input id="pIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="text-align:center;letter-spacing:8px">
+  <p class="err" id="pErr"></p>
+  <div class="linha" style="justify-content:center"><button class="btn pri" id="pOk">Entrar</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<div class="teste">versão de teste · use só dados fictícios</div>
+<script src="config.js"></script>
+<script src="voz.js"></script>
+<script src="comum.js"></script>
+<script src="avatar.js"></script>
+<script src="clinica.js"></script>
+<script src="recepcao.js"></script>
+</body>
+</html>

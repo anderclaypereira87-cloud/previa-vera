@@ -1,0 +1,43 @@
+{
+  "name": "Vera · Secretária e Gestora de Tráfego",
+  "short_name": "Vera",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a1733",
+  "theme_color": "#0a1733",
+  "lang": "pt-BR",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "img/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icone-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Gestora de Tráfego",
+      "url": "./gestora"
+    },
+    {
+      "name": "Recepção",
+      "url": "./recepcao"
+    },
+    {
+      "name": "Chamar próximo",
+      "url": "./chamar"
+    }
+  ]
+}
