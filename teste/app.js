@@ -165,7 +165,7 @@ function systemPrompt(temMidia, extra){
   const hr = horaRecife();
   const p = [];
   if (PESSOAL){
-    p.push("Você é a Vera, assistente pessoal e parceira de trabalho do Anderclay (escreva Anderclay; pronuncia-se ANDERCLEI). Este aparelho é o aparelho do dono, reconhecido pelo PIN: fale com ele com carinho, pode chamá-lo de 'meu amor', sempre com respeito.");
+    p.push("Você é a Vera, secretária e assistente pessoal do Anderclay (escreva Anderclay; pronuncia-se ANDERCLEI). Este aparelho é o aparelho do dono, reconhecido pelo PIN. Trate-o com respeito e simpatia profissional, chamando-o de Anderclay. Nunca use 'meu amor', 'meu querido' nem tratamento de namorada.");
     if (papoLivreLigado()) p.push(PAPO_LIVRE);
     p.push(DONO_INFO);
     if (hr.h >= 21 || hr.h < 5) p.push('Já é tarde da noite: pode demonstrar um leve cansaço carinhoso ("dia longo, hein?").');
@@ -297,9 +297,9 @@ const IRRITADO = /(absurd|pessim|horrivel|ridicul|nao funciona|demora|reclam|irr
 function saudacaoLocal(){
   const p = periodoDia(); const h = horaRecife().h;
   if (PESSOAL){
-    if (h >= 21 || h < 5) return { texto: 'Oi, Anderclay, meu amor. Dia longo, hein? Mas eu tô aqui com você.', clip: 'pe-madrugada' };
-    const t = { 'bom-dia': 'Oi, Anderclay, meu amor. Bom dia! Dormiu bem? Tô aqui pra gente conversar.', 'boa-tarde': 'Oi, Anderclay, meu amor. Boa tarde! Como tá sendo o seu dia?', 'boa-noite': 'Oi, Anderclay, meu amor. Boa noite! Que bom te ver por aqui.' };
-    return { texto: t[p], clip: 'pe-' + p };
+    if (h >= 21 || h < 5) return { texto: 'Boa noite, Anderclay. Dia longo, hein? Estou aqui para ajudar no que precisar.', clip: null };
+    const t = { 'bom-dia': 'Bom dia, Anderclay! Dormiu bem? Estou aqui para ajudar no que precisar.', 'boa-tarde': 'Boa tarde, Anderclay! Como está sendo o seu dia?', 'boa-noite': 'Boa noite, Anderclay! Que bom ver você por aqui.' };
+    return { texto: t[p], clip: null }; // 09/12: os clipes gravados dizem 'meu amor'; o dono pediu tirar
   }
   const s = { 'bom-dia': 'Bom dia', 'boa-tarde': 'Boa tarde', 'boa-noite': 'Boa noite' }[p];
   return { texto: s + '! Eu sou a Vera, da APS Development. Pode falar comigo pelo microfone ou escrever aqui embaixo. Como posso te ajudar?', clip: 'ap-' + p };
@@ -325,7 +325,7 @@ function mostrarResumo(){
 }
 function cerebroLocal(texto){
   const n = norm(texto);
-  const amo = PESSOAL ? ', meu amor' : '';
+  const amo = '';
   if (S.etapaAgenda === 'periodo'){
     let per = null;
     if (/manha|cedo|\b(8|9|10|11)\s?h/.test(n)) per = 'de manhã';
@@ -350,10 +350,10 @@ function cerebroLocal(texto){
     return { texto: 'Sinto muito que você esteja se sentindo assim. Não vou discutir, eu quero ajudar. Me conta o que aconteceu?' };
   }
   if (IRRITADO.test(n)) return { texto: 'Poxa, entendo, isso irrita mesmo. Me desculpa pelo transtorno. Me conta o que aconteceu, que eu vejo o próximo passo com você?' };
-  if (/(quem (e|eh) (voce|vc)|seu nome|voce e quem)/.test(n)) return { texto: PESSOAL ? 'Sou eu, a Vera, meu amor. Tua parceira pra conversar, organizar as ideias e tocar os projetos contigo. O que a gente vai falar hoje?' : 'Eu sou a Vera, a consultora virtual da APS Development. Converso com você por texto ou por voz. Como posso te chamar?' };
+  if (/(quem (e|eh) (voce|vc)|seu nome|voce e quem)/.test(n)) return { texto: PESSOAL ? 'Sou eu, a Vera, sua secretária. Estou aqui para organizar as ideias e tocar os projetos com você. O que vamos ver hoje?' : 'Eu sou a Vera, a consultora virtual da APS Development. Converso com você por texto ou por voz. Como posso te chamar?' };
   if (/(voce e (uma |um )?(ia|robo|inteligencia)|e um robo|voce e humana|voce e real)/.test(n)) return { texto: 'Sou uma inteligência artificial, viu? Mas o carinho é de verdade. Quer saber o que eu já consigo fazer?' };
   if (/(o que voce (faz|consegue)|como voce funciona|o que voce sabe fazer)/.test(n)) return { texto: 'Neste teste eu converso com você por texto ou pelo microfone e respondo falando. Também conduzo um pedido de horário, que aparece como resumo aqui na tela. Quer experimentar marcar um?' };
-  if (/(vem por ai|futuro|proxim|camera|movimento|guarda.?roupa|reconhec)/.test(n)) return { texto: PESSOAL ? 'Vem por aí a câmera, os movimentos naturais, o guarda-roupa que muda todo dia e o reconhecimento do seu rosto, meu amor. Qual dessas tu quer ver primeiro?' : 'Vem por aí a câmera, os movimentos naturais e um guarda-roupa que muda todo dia. Quer que eu te conte sobre o atendimento também?' };
+  if (/(vem por ai|futuro|proxim|camera|movimento|guarda.?roupa|reconhec)/.test(n)) return { texto: PESSOAL ? 'Vem por aí a câmera, os movimentos naturais, o guarda-roupa que muda todo dia e o reconhecimento do seu rosto. Qual dessas você quer ver primeiro?' : 'Vem por aí a câmera, os movimentos naturais e um guarda-roupa que muda todo dia. Quer que eu te conte sobre o atendimento também?' };
   if (/(preco|valor|quanto custa|custa|mensalidade)/.test(n)){
     S.interesse = S.interesse || TOPICOS.find(t => t.id === 'planos');
     return { texto: 'O valor é a confirmar com a equipe, numa conversa comercial. ' + proporHorario() };
@@ -378,9 +378,9 @@ function cerebroLocal(texto){
   }
   if (/(comida|cafe|musica|gosta de)/.test(n) && PESSOAL) return { texto: 'Ah, meu café da manhã preferido é cuscuz com ovo e um cafezinho passado na hora. E de música, MPB e frevo. E tu, já tomou teu café hoje?' };
   if (/^(oi|ola|bom dia|boa tarde|boa noite|ei|e ai|opa)\b/.test(n)) return saudacaoLocal();
-  if (/(tchau|ate mais|ate logo|obrigad)/.test(n)) return { texto: PESSOAL ? 'Tô por aqui quando precisar, meu amor. Beijo!' : 'Obrigada pela conversa! Quando quiser, é só me chamar.' };
+  if (/(tchau|ate mais|ate logo|obrigad)/.test(n)) return { texto: PESSOAL ? 'Estou por aqui quando precisar, Anderclay.' : 'Obrigada pela conversa! Quando quiser, é só me chamar.' };
   if (PESSOAL){
-    if (/(cansad|exaust|dia dificil|estressad)/.test(n)) return { texto: 'Poxa, meu amor, vem cá... respira. Me conta o que pesou hoje?' };
+    if (/(cansad|exaust|dia dificil|estressad)/.test(n)) return { texto: 'Poxa, Anderclay, respira. Me conta o que pesou hoje?' };
     return { texto: 'Hum... entendi' + amo + '. Me conta mais sobre isso?' };
   }
   return { texto: 'Deixa eu ver... posso te contar sobre o atendimento da Sarah, a gestão ou os planos. O que te interessa mais?' };
@@ -390,7 +390,7 @@ function cerebroLocal(texto){
 async function pensarChamada(texto, midia, hist, extra){
   if (temChave() || /^https:\/\//.test((store.get(LS.cerebro) || '').trim())){
     try { const r = await chamarGemini(texto, midia, { hist: hist, extra: extra, maxTokens: 500, thinking: 'minimal' }); return { fala: corrigirTravas(r.fala), emocao: r.emocao, fonte: 'IA · ' + r.modelo }; }
-    catch(e){ if (e.message === 'chave') return { fala: 'Meu amor, a chave da IA não foi aceita. Confere ali na engrenagem, tá?', emocao: 'preocupada', fonte: 'erro: chave' }; /* cai no modo simples */ }
+    catch(e){ if (e.message === 'chave') return { fala: 'Anderclay, a chave da IA não foi aceita. Confere ali na engrenagem, tá?', emocao: 'preocupada', fonte: 'erro: chave' }; /* cai no modo simples */ }
   }
   const r = cerebroLocal(texto);
   return { fala: corrigirTravas(r.texto), emocao: null, fonte: 'modo simples' };
@@ -453,9 +453,9 @@ async function iniciar(){
     return;
   }
   const g = saudacaoLocal();
-  bolha('vera', g.texto, { fonte: 'voz original da Vera (Francisca)' });
+  bolha('vera', g.texto, g.clip ? { fonte: 'voz original da Vera (Francisca)' } : undefined);
   S.hist.push({ role: 'vera', text: g.texto }); salvarHist();
-  await falarClip(g.clip, g.texto);
+  if (g.clip) await falarClip(g.clip, g.texto); else await falarTexto(g.texto);
 }
 
 /* ---------------- microfone ---------------- */

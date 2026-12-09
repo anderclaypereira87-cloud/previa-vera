@@ -102,29 +102,78 @@
       return pt[0] || vs.filter(function (v) { return /^pt/i.test(v.lang); })[0] || null;
     }
     var atualRes = null;
-    function falar(texto, o) {
-      o = o || {};
-      var t = String(texto || '').replace(/Anderclay/g, 'Anderclei').replace(/[*_#•]/g, '').replace(/\s+/g, ' ').trim();
-      parar();
-      return new Promise(function (res) {
-        var SS = window.speechSynthesis;
-        var est = Math.min(60000, 600 + t.length * 62);
-        var terminou = false, iniciou = false;
-        var fim = function (ok) { if (terminou) return; terminou = true; st.falando = false; clearTimeout(w1); clearTimeout(w2); atualRes = null; res(ok); };
-        atualRes = fim;
-        if (!SS || !t || o.mudo) { st.falando = true; var w2 = setTimeout(function () { fim(false); }, o.mudo ? Math.min(est, 6000) : 10); var w1 = 0; return; }
-        var u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; var v = vozBR(); if (v) u.voice = v; u.rate = o.rate || 1.02; u.pitch = o.pitch || 1.05;
-        u.onstart = function () { iniciou = true; st.falando = true; if (o.aoComecar) o.aoComecar(); };
-        u.onboundary = function () { st.pulso = 1; };
-        u.onend = function () { fim(true); };
-        u.onerror = function () { fim(iniciou); };
-        var w1 = setTimeout(function () { if (!iniciou && !SS.speaking) { st.falando = true; if (o.semVoz) o.semVoz(); setTimeout(function () { fim(false); }, Math.min(est, 8000)); } }, 2500);
-        var w2 = setTimeout(function () { fim(iniciou); }, est + 15000);
-        try { SS.cancel(); SS.speak(u); setTimeout(function () { try { if (SS.paused) SS.resume(); } catch (e) {} }, 150); } catch (e) { fim(false); }
+    // ---- fala: SOMENTE voz Aoede do Gemini (rota /voz do vera-cerebro) ----
+    // 09/12/2026: o dono decidiu que a voz da Vera é exclusivamente a Aoede. A voz do aparelho NÃO é mais usada aqui.
+    // Se a Aoede falhar, aparece um aviso com botão "Ouvir de novo" (o mesmo áudio Aoede).
+    var geracao = 0, cacheAoede = {}, ordemCache = [], pendente = null;
+    function buscarAoede(t) {
+      if (cacheAoede[t]) return Promise.resolve(cacheAoede[t]);
+      return fetch(window.VERA_API + '/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: t }) }).then(function (r) {
+        if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.erro || ('http_' + r.status)); });
+        return r.blob();
+      }).then(function (b) {
+        var url = URL.createObjectURL(b); cacheAoede[t] = url; ordemCache.push(t);
+        if (ordemCache.length > 30) { var velho = ordemCache.shift(); try { URL.revokeObjectURL(cacheAoede[velho]); } catch (e) {} delete cacheAoede[velho]; }
+        return url;
       });
     }
-    // ---- áudio real (mp3): boca pelo volume ----
+    function avisoVoz(msg, aoTocar) {
+      var el = document.getElementById('avisoAoede');
+      if (!el) {
+        el = document.createElement('div'); el.id = 'avisoAoede';
+        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom));z-index:400;width:min(90vw,420px);padding:10px 14px;border-radius:14px;background:rgba(20,10,10,.94);color:#ffd9d9;border:1px solid #ff8a8a;font:15px/1.35 system-ui;text-align:center';
+        el.innerHTML = '<div class="t"></div><button type="button" style="margin-top:8px;border:0;border-radius:999px;padding:9px 16px;background:#e6c27a;color:#1a1205;font-weight:700">🔊 Ouvir de novo (voz Aoede)</button>';
+        document.body.appendChild(el);
+      }
+      el.querySelector('.t').textContent = msg;
+      el.querySelector('button').style.display = aoTocar ? '' : 'none';
+      el.querySelector('button').onclick = function () { el.hidden = true; if (aoTocar) aoTocar(); };
+      el.hidden = false;
+      clearTimeout(el._t); if (!aoTocar) el._t = setTimeout(function () { el.hidden = true; }, 9000);
+    }
     var fonteLigada = false;
+    function ligarAnalisador(a) {
+      var V = window.VeraVoz; var ac = V && V.contexto ? V.contexto() : null;
+      if (!ac) return;
+      if (!fonteLigada) { try { var src = ac.createMediaElementSource(a); st.analyser = ac.createAnalyser(); st.analyser.fftSize = 1024; st.buf = new Uint8Array(1024); src.connect(st.analyser); st.analyser.connect(ac.destination); fonteLigada = true; } catch (e) { st.analyser = null; } }
+      if (ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
+    }
+    function tocarUrl(url, meu) {
+      return new Promise(function (res) {
+        var V = window.VeraVoz; var a = V && V.elemento ? V.elemento() : new Audio();
+        ligarAnalisador(a);
+        var acabou = false;
+        var fim = function (ok, motivo) { if (acabou) return; acabou = true; st.usandoAudio = false; st.falando = false; atualRes = null; res({ ok: ok, motivo: motivo }); };
+        atualRes = function () { fim(false, 'parado'); };
+        a.onended = function () { fim(true); }; a.onerror = function () { fim(false, 'erro_audio'); };
+        a.src = url; try { a.currentTime = 0; } catch (e) {}
+        st.usandoAudio = !!st.analyser; st.falando = true;
+        var p = a.play();
+        if (p && p.catch) p.catch(function (e) { fim(false, e && e.name === 'NotAllowedError' ? 'bloqueado' : 'erro_audio'); });
+      });
+    }
+    function falar(texto, o) {
+      o = o || {};
+      var t = String(texto || '').replace(/[*_#•]/g, '').replace(/\s+/g, ' ').trim();
+      parar();
+      var meu = ++geracao;
+      if (!t || o.mudo) return Promise.resolve(false);
+      return buscarAoede(t).then(function (url) {
+        if (meu !== geracao) return false;
+        return tocarUrl(url, meu).then(function (r) {
+          if (r.ok || r.motivo === 'parado' || meu !== geracao) return r.ok;
+          if (r.motivo === 'bloqueado') avisoVoz('Toque no botão para ouvir a Vera (o navegador pediu um toque para liberar o som).', function () { geracao++; tocarUrl(url, geracao); });
+          else avisoVoz('Não consegui tocar o áudio da voz Aoede.', function () { geracao++; tocarUrl(url, geracao); });
+          return false;
+        });
+      }).catch(function (e) {
+        if (meu !== geracao) return false;
+        var m = String(e && e.message || '');
+        avisoVoz(m === 'limite_diario' ? 'O limite de falas da voz Aoede de hoje acabou. A resposta está escrita na tela.' : m === 'muitas_requisicoes' ? 'Muitas falas seguidas. Espere um minutinho.' : 'A voz Aoede não respondeu agora. A resposta está escrita na tela.', function () { falar(t, o); });
+        return false;
+      });
+    }
+    // ---- áudio pronto (mp3) ----
     function tocarAudio(url) {
       parar();
       return new Promise(function (res) {

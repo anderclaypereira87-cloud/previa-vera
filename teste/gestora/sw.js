@@ -1,5 +1,5 @@
 /* sw.js — guarda a "casca" do app para abrir rápido. Nunca guarda respostas do servidor (dados). */
-var V = 'vera-app-v2';
+var V = 'vera-app-v3';
 var CASCA = ['./', 'gestora', 'recepcao', 'chamar', 'base.css', 'config.js', 'voz.js', 'comum.js', 'avatar.js', 'gestora.js', 'recepcao.js', 'clinica.js', 'img/vera-rosto.jpg', 'img/icone-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(CASCA); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
