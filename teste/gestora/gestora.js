@@ -10,6 +10,13 @@
   function bolha(quem, txt) { var d = document.createElement('div'); d.className = 'msg ' + quem; d.textContent = txt; $('#chat').appendChild(d); $('#chat').scrollTop = 1e9; return d; }
   function paineisNoChat(p) { if (!p || !p.length) return; var w = document.createElement('div'); w.style.cssText = 'display:flex;flex-direction:column;gap:6px'; VC.desenharPaineis(w, p); $('#chat').appendChild(w); $('#chat').scrollTop = 1e9; }
 
+  var snapMostrado = false;
+  function mostrarSnapshot(p) {
+    var d = document.createElement('details'); d.open = true; d.style.cssText = 'align-self:stretch;border:1px solid rgba(230,194,122,.5);border-radius:14px;padding:8px 10px;background:rgba(255,255,255,.05)';
+    var sm = document.createElement('summary'); sm.style.cssText = 'font-weight:700;color:#ffe3ac;cursor:pointer'; sm.textContent = '📊 Meta Ads e Google Ads · Leitura validada (snapshot) — Meta: 11/12/2026 · Google Ads: relatório de 05/11/2026 · não é tempo real';
+    var w = document.createElement('div'); w.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin-top:8px'; d.appendChild(sm); d.appendChild(w); VC.desenharPaineis(w, p);
+    $('#chat').appendChild(d);
+  }
   async function status() {
     var s = await VC.api('/gestora/status', { aparelho: aparelho() });
     ultimoStatus = s;
@@ -18,6 +25,7 @@
     var chips = [[s.meta.texto, s.meta.conectado && s.meta.aparelho_liberado !== false], [s.google_ads.texto, false], [s.loja_updmap.texto.split(' (')[0], /no ar/.test(s.loja_updmap.texto)], [s.pdv.texto.split(' (')[0], /no ar/.test(s.pdv.texto)], [s.agenda.texto, false]];
     el.innerHTML = chips.map(function (c) { return '<span class="chip-st ' + (c[1] ? 'ok' : 'no') + '">' + VC.esc(c[0]) + '</span>'; }).join('');
     $('#conexoes').innerHTML = chips.map(function (c) { return '<div>' + (c[1] ? '🟢 ' : '⚪ ') + VC.esc(c[0]) + '</div>'; }).join('') + '<p class="mini">' + VC.esc(s.acoes) + '</p>';
+    if (s.paineis_snapshot && s.paineis_snapshot.length && !snapMostrado) { snapMostrado = true; mostrarSnapshot(s.paineis_snapshot); }
     var fb = $('#btnFb'); fb.disabled = !s.meta.login_facebook_disponivel;
     $('#fbInfo').textContent = s.meta.login_facebook_disponivel ? 'Você vai entrar na Meta numa página segura do Facebook. A Vera pede só a permissão de LEITURA de anúncios (ads_read).' : 'O botão do Facebook ainda não está pronto: falta criar o aplicativo da Meta. O passo a passo está com a Vera no chat.';
     return s;
